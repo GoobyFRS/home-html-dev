@@ -38,9 +38,9 @@ map:
 
 # Tasks may be plain strings or {title, due: YYYY-MM-DD, done: true}.
 tasks:
-  - title: Renew vehicle registration
-    due: 2026-11-30
-  - title: Order Thanksgiving groceries
-    due: 2026-11-22
-  - Check Nextcloud backups
+  - title: Ruby Dr Apptmnt
+    due: 2026-12-24
+  - title: Pay Seattle Ticket
+    due: 2026-12-30
+
 
