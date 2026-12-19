@@ -1,0 +1,43 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+```sh
+python -m venv venv && source venv/bin/activate
+python -m pip install -r requirements.txt
+cp example_env .env        # LINODE_RO_API, LINODE_COMPUTE_ID (optional)
+python generate.py         # validates meta.yml, renders index.html, logs to latest.log
+```
+
+- No test suite or linter configured.
+- Open generated `index.html` directly via `file://`; no server needed.
+- Regenerate after changing `meta.yml`, `.env`, templates, or `generate.py`. `static/` changes need no regeneration.
+- `deploy-homepage.sh` is author-specific (Linux, Caddy, hardcoded paths). Do not run locally.
+
+## Architecture
+
+Static site generator plus a client-side dashboard.
+
+- `generate.py`: loads and validates `meta.yml` (ZIPs, tickers, URLs, tasks, refresh intervals, template name), reads `.env`, renders a Jinja2 template, and writes `index.html` only if content changed. Credentials and config are embedded in the page as JSON.
+- `templates/`: `base.html` is the shared accessible shell. `standard.html` extends it as the current theme. `thanksgiving-theme.html` is an alternate theme. `partials/` holds one file per widget.
+- `static/main.js`: single classic-script bundle (no ES modules, so it works on `file://`). It holds the collectors, rendering, and UI. Order modules by dependency.
+- All live data (NWS weather, CNBC quotes, Linode stats, RSS) is fetched in the browser. Each section caches in `localStorage` with its own `refresh_minutes`. The page checks what is due once a minute. A failed refresh shows cached data with a stale badge.
+- News/RSS: parsing hooks exist in `main.js`, but the card is intentionally "Pending" until the FreshRSS feed is wired into the section definitions.
+
+## Conventions (from `.github/copilot-instructions.md`)
+
+- Stack: vanilla HTML/CSS/JS plus Python 3. No new dependencies or frameworks unless asked. If unsure, ask.
+- Comment out unused code. Never delete it. The README notes `collectors.py` as retained inactive code, but it is absent from the repo.
+- No single-character variable names. Python uses `snake_case`, constants `UPPER_SNAKE_CASE`, and `_private` helpers.
+- Type hints and Google-style docstrings on public Python.
+- Max nesting depth 4. Use guard clauses. No recursion. Loops need deterministic bounds.
+- No `shell=True`. No hardcoded secrets. Validate input. Never log secrets.
+- Render API content with `textContent`, never injected HTML.
+
+## Security
+
+- `index.html` is git-ignored because it can embed the Linode read-only token. `generate.py` refuses to embed credentials if `index.html` is tracked by git. Never commit it.
+- Quote ZIP codes starting with `0` in `meta.yml`, because YAML parses them as integers.
+- Template names and local asset paths are validated against expected locations in `generate.py`.
