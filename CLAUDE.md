@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Project context
+
+Personal home dashboard. Not for public use and not a polished project. Served as static HTML by Caddy on the home LAN and Tailscale tailnet only. It will never run on a public server. Favor simple, good-enough solutions over hardening or generality.
+
 ## Commands
 
 ```sh
@@ -38,6 +42,7 @@ Static site generator plus a client-side dashboard.
 
 ## Security
 
+- Threat model is private network only. Don't add public-facing hardening.
 - `index.html` is git-ignored because it can embed the Linode read-only token. `generate.py` refuses to embed credentials if `index.html` is tracked by git. Never commit it.
 - Quote ZIP codes starting with `0` in `meta.yml`, because YAML parses them as integers.
 - Template names and local asset paths are validated against expected locations in `generate.py`.
