@@ -3,6 +3,30 @@
  *
  * Keep the modules in dependency order so this classic script works when the
  * generated homepage is opened directly from disk with file://.
+ *
+ * BEGINNER'S MAP OF THIS FILE
+ * ---------------------------
+ * The file is five small "modules" glued together. Each one is wrapped in
+ * `(function (namespace) { ... })(...)` so its variables stay private, and
+ * each one publishes only what others need by attaching it to `namespace`.
+ *
+ *   1. collectors: downloads data (weather, stocks, Linode) and caches it.
+ *   2. render:     turns that data into HTML elements on the page.
+ *   3. clock:      keeps the big clock in the header up to date.
+ *   4. schedule:   draws the calendar and handles the task checkboxes.
+ *   5. main:       starts everything and re-checks for fresh data each minute.
+ *
+ * JavaScript syntax you will see a lot:
+ *   - `const` / `let`: make a variable (`const` can't be reassigned).
+ *   - `async` / `await`: wait for a slow thing (like a download) without
+ *     freezing the page. An `async` function always returns a Promise.
+ *   - `a?.b`: "optional chaining". Gives `undefined` instead of crashing if
+ *     `a` is null or undefined.
+ *   - `a ?? b`: use `b` only when `a` is null or undefined.
+ *   - `{ a, b } = obj`: "destructuring". Pulls `a` and `b` out of `obj`.
+ *   - `...list`: "spread". Unpacks a list into separate items.
+ *   - `(x) => x + 1`: an "arrow function", a short way to write a function.
+ *   - `` `Hi ${name}` ``: a "template string"; `${...}` inserts a value.
  */
 /**
  * Browser-side data collectors for the homepage.
@@ -17,31 +41,47 @@
  * `updated`, cached in localStorage so each service is only contacted when
  * its refresh interval has elapsed.
  */
+// This is an IIFE (Immediately Invoked Function Expression): a function that
+// is defined and called in one step. It keeps every variable below private to
+// this module. `namespace` is the shared `window.HomeDashboard` object that
+// is passed in at the very bottom of this module (see the `})(...)` line).
 (function (namespace) {
+// Strict mode turns silent mistakes (like typos in variable names) into errors.
 "use strict";
 
+// Give up on a download after 10 seconds (milliseconds).
 const HTTP_TIMEOUT_MS = 10000;
+// Refuse responses longer than this many characters, as a safety limit.
 const MAX_RESPONSE_CHARS = 2000000;
+// If a refresh only partly worked, try again after 5 minutes.
 const RETRY_MS = 5 * 60 * 1000;
+// Every localStorage key we write starts with this, so we never clash with
+// other things stored by the same site.
 const CACHE_PREFIX = "home-dashboard:";
+// A Set is a list with no duplicates and a fast `.has()` check.
 const ALLOWED_LINK_PROTOCOLS = new Set(["http:", "https:"]);
 
+// Size of the little trend charts, in SVG units (not pixels).
 const SPARKLINE_WIDTH = 120;
 const SPARKLINE_HEIGHT = 32;
 const SPARKLINE_PADDING = 2;
 
+// A "regular expression": exactly five digits, nothing else.
 const ZIP_PATTERN = /^\d{5}$/;
 const ZIP_LOOKUP_URL = "https://api.zippopotam.us/us/";
 const NWS_POINTS_URL = "https://api.weather.gov/points/";
 const NWS_STATIONS_URL = "https://api.weather.gov/stations/";
 const NWS_URL_PREFIX = "https://api.weather.gov/";
+// How many nearby weather stations to try before giving up.
 const MAX_STATIONS = 3;
+// Unit conversion factors (multiply to convert).
 const KMH_TO_MPH = 0.621371;
 const METERS_PER_SECOND_TO_MPH = 2.23694;
 
 const STOCK_URL = "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol";
 const LINODE_URL = "https://api.linode.com/v4/linode/instances/";
 
+// The two time ranges shown for the server stats. Each becomes one card.
 const LINODE_WINDOWS = [
     { label: "1 hour", window_ms: 60 * 60 * 1000 },
     { label: "12 hours", window_ms: 12 * 60 * 60 * 1000 },
@@ -60,7 +100,12 @@ const WEATHER_ICON_RULES = [
 ];
 const UNKNOWN_WEATHER_ICON = "🌡️";
 
-/** Raised when a data source cannot be reached or returns bad data. */
+/**
+ * Raised when a data source cannot be reached or returns bad data.
+ *
+ * It is just a named kind of `Error`, so code can tell "a download failed"
+ * apart from "I made a typo".
+ */
 class CollectorError extends Error {}
 
 // --------------------------------------------------------------------------
@@ -68,11 +113,17 @@ class CollectorError extends Error {}
 // --------------------------------------------------------------------------
 
 /**
+ * Reads a saved value from localStorage, the browser's small key/value
+ * store that survives page reloads. It only holds text, so values are saved
+ * as JSON text and turned back into real values here.
+ *
  * Read a JSON value from localStorage.
  * @param {string} key Cache key without the shared prefix.
  * @returns {*} The stored value, or null if missing or unreadable.
  */
 function read_storage(key) {
+    // try/catch: if anything inside `try` throws an error, jump to `catch`
+    // instead of crashing the whole page.
     try {
         return JSON.parse(window.localStorage.getItem(CACHE_PREFIX + key));
     } catch {
@@ -81,6 +132,8 @@ function read_storage(key) {
 }
 
 /**
+ * Saves a value in localStorage as JSON text.
+ *
  * Write a JSON value to localStorage, ignoring quota or privacy-mode errors.
  * @param {string} key Cache key without the shared prefix.
  * @param {*} value JSON-serializable value.
@@ -94,6 +147,9 @@ function write_storage(key, value) {
 }
 
 /**
+ * Shortens a URL to just its host (like `api.weather.gov`) so error
+ * messages stay readable.
+ *
  * Describe a URL for error messages without leaking paths or query strings.
  * @param {string} url Absolute URL.
  * @returns {string} The host.
@@ -103,6 +159,12 @@ function describe_url(url) {
 }
 
 /**
+ * Downloads a URL and returns the response body as text.
+ *
+ * This is an `async` function: it returns a Promise (a placeholder for a
+ * result that is not ready yet). Callers use `await` to pause until it is
+ * ready, while the rest of the page keeps working.
+ *
  * Fetch a URL as text with a timeout and a size limit.
  * @param {string} url Absolute URL.
  * @param {RequestInit} [options] Extra fetch options (method, headers, body).
@@ -113,6 +175,8 @@ async function fetch_text(url, options = {}) {
     const description = describe_url(url);
     let response;
     try {
+        // `...options` copies the caller's extra settings in first; the lines
+        // after it are always applied. `signal` cancels the request on timeout.
         response = await fetch(url, {
             ...options,
             cache: "no-store",
@@ -123,6 +187,7 @@ async function fetch_text(url, options = {}) {
         // A blocked CORS request and an offline network look identical here.
         throw new CollectorError(`Request to ${description} failed (offline, or blocked by CORS)`);
     }
+    // `response.ok` is false for HTTP errors such as 404 or 500.
     if (!response.ok) {
         throw new CollectorError(`HTTP ${response.status} from ${description}`);
     }
@@ -134,6 +199,8 @@ async function fetch_text(url, options = {}) {
 }
 
 /**
+ * Downloads a URL and converts the JSON text into a JavaScript value.
+ *
  * Fetch a URL and decode its JSON body.
  * @param {string} url Absolute URL.
  * @param {RequestInit} [options] Extra fetch options.
@@ -150,6 +217,9 @@ async function fetch_json(url, options = {}) {
 }
 
 /**
+ * Safety check: returns the value only if it is a real, finite number.
+ * APIs sometimes send null, text, or NaN where a number is expected.
+ *
  * @param {*} value Any value.
  * @returns {number|null} The value if it is a finite number, else null.
  */
@@ -162,6 +232,8 @@ function as_number(value) {
 // --------------------------------------------------------------------------
 
 /**
+ * Turns a timestamp into short clock text for the user's locale.
+ *
  * Format a time as e.g. `7:35 PM` in the device's locale.
  * @param {number} timestamp_ms Milliseconds since the epoch.
  * @returns {string} Short clock text.
@@ -174,6 +246,10 @@ function format_clock(timestamp_ms) {
 }
 
 /**
+ * Turns a list of numbers into the `points` text an SVG line needs.
+ * Each number becomes an `x,y` pair; x spreads evenly across the width, and
+ * y is scaled so `minimum` sits at the bottom and `maximum` at the top.
+ *
  * Convert numbers into SVG polyline points for a sparkline.
  * @param {number[]} values Samples in time order.
  * @param {number} minimum Value drawn at the bottom of the chart.
@@ -185,11 +261,14 @@ function build_chart_points(values, minimum, maximum) {
         return "";
     }
     const drawable_height = SPARKLINE_HEIGHT - 2 * SPARKLINE_PADDING;
+    // Horizontal distance between neighbouring points.
     const step = SPARKLINE_WIDTH / (values.length - 1);
     return values
         .map((value, index) => {
+            // Keep the value inside the range, then convert it to 0..1.
             const clamped = Math.min(Math.max(value, minimum), maximum);
             const ratio = (clamped - minimum) / (maximum - minimum);
+            // SVG's y axis points DOWN, so a bigger value needs a smaller y.
             const y_position = SPARKLINE_HEIGHT - SPARKLINE_PADDING - ratio * drawable_height;
             return `${(index * step).toFixed(1)},${y_position.toFixed(1)}`;
         })
@@ -197,11 +276,15 @@ function build_chart_points(values, minimum, maximum) {
 }
 
 /**
+ * Formats a network speed using the largest sensible unit.
+ *
  * @param {number} bits_per_second A bit rate.
  * @returns {string} Text such as `1.2 Mb/s`.
  */
 function format_rate(bits_per_second) {
+    // Largest unit first. `1e9` is scientific notation for 1,000,000,000.
     const units = [[1e9, "Gb/s"], [1e6, "Mb/s"], [1e3, "kb/s"]];
+    // `for...of` loops over a list; `[threshold, unit]` destructures each pair.
     for (const [threshold, unit] of units) {
         if (bits_per_second >= threshold) {
             return `${(bits_per_second / threshold).toFixed(1)} ${unit}`;
@@ -211,6 +294,8 @@ function format_rate(bits_per_second) {
 }
 
 /**
+ * Turns "when was this published" into a short age like `5m`, `3h`, `2d`.
+ *
  * @param {number|null} published_ms Publication time, or null.
  * @param {number} now_ms Current time.
  * @returns {string} A short relative age such as `3h`, or "".
@@ -234,6 +319,10 @@ function format_age(published_ms, now_ms) {
 // --------------------------------------------------------------------------
 
 /**
+ * Turns a ZIP code into a place name and latitude/longitude using the
+ * Zippopotam service. The answer never changes, so it is saved in
+ * localStorage and the network is only used the first time.
+ *
  * Resolve a US ZIP code to a place name and coordinates (cached forever).
  * @param {string} zip_code Five-digit ZIP code.
  * @returns {Promise<{place: string, latitude: number, longitude: number}>}
@@ -244,11 +333,13 @@ async function lookup_zip(zip_code) {
     }
     const cache_key = `zip:${zip_code}`;
     const cached = read_storage(cache_key);
+    // Cache hit: skip the network entirely.
     if (cached && as_number(cached.latitude) !== null) {
         return cached;
     }
 
     const payload = await fetch_json(ZIP_LOOKUP_URL + zip_code);
+    // `?.` means "if payload or places is missing, give undefined, don't crash".
     const place = payload?.places?.[0];
     const latitude = Number.parseFloat(place?.latitude);
     const longitude = Number.parseFloat(place?.longitude);
@@ -265,6 +356,10 @@ async function lookup_zip(zip_code) {
 }
 
 /**
+ * Safety check: only allows URLs on api.weather.gov. We follow links found
+ * inside API responses, so this stops a bad response from sending us
+ * somewhere unexpected.
+ *
  * @param {*} url A URL taken from an API response.
  * @returns {string} The URL, if it points at api.weather.gov.
  * @throws {CollectorError} If it points anywhere else.
@@ -277,6 +372,8 @@ function require_nws_url(url) {
 }
 
 /**
+ * Finds the forecast URL and nearby weather stations for a ZIP code.
+ *
  * Find the forecast URL and nearby observation stations for a ZIP code.
  * The grid and stations never change, so they are cached permanently.
  * @param {string} zip_code Five-digit ZIP code.
@@ -296,6 +393,8 @@ async function lookup_grid(zip_code) {
     const stations_url = require_nws_url(point?.properties?.observationStations);
 
     const stations = await fetch_json(`${stations_url}?limit=${MAX_STATIONS}`);
+    // Chain: take each station feature -> pull out its ID -> keep only IDs that
+    // are plain letters/numbers (so they are safe to put in a URL).
     const station_ids = (stations?.features ?? [])
         .map((feature) => feature?.properties?.stationIdentifier)
         .filter((station_id) => typeof station_id === "string" && /^[A-Za-z0-9]+$/.test(station_id));
@@ -309,6 +408,9 @@ async function lookup_grid(zip_code) {
 }
 
 /**
+ * Reads the latest measurements (temperature, humidity, wind) from the
+ * closest weather station that actually has data.
+ *
  * Read the latest observation from the first station that is reporting.
  * Some (often personal) stations return only empty values.
  * @param {string[]} station_ids Station identifiers, nearest first.
@@ -316,6 +418,8 @@ async function lookup_grid(zip_code) {
  *     station reported a temperature.
  */
 async function fetch_observation(station_ids) {
+    // Try stations one at a time (nearest first) and stop at the first one
+    // that has a temperature.
     for (const station_id of station_ids) {
         try {
             const payload = await fetch_json(`${NWS_STATIONS_URL}${station_id}/observations/latest`);
@@ -330,6 +434,8 @@ async function fetch_observation(station_ids) {
 }
 
 /**
+ * Converts a wind speed from whatever unit the API used into miles per hour.
+ *
  * @param {object|null} wind_speed A weather.gov quantity `{value, unitCode}`.
  * @returns {number|null} Speed in mph, or null if not reported.
  */
@@ -338,15 +444,20 @@ function wind_in_mph(wind_speed) {
     if (value === null) {
         return null;
     }
+    // `condition ? a : b` is a one-line if/else: use `a` if true, else `b`.
     return String(wind_speed.unitCode).endsWith("m_s-1") ? value * METERS_PER_SECOND_TO_MPH : value * KMH_TO_MPH;
 }
 
 /**
+ * Chooses an emoji by looking for keywords in the forecast text.
+ * It walks through WEATHER_ICON_RULES and uses the first one that matches.
+ *
  * @param {string} forecast_text A short forecast such as "Mostly Cloudy".
  * @param {boolean} is_daytime Whether the forecast period is in daytime.
  * @returns {string} An emoji matching the forecast.
  */
 function pick_weather_icon(forecast_text, is_daytime) {
+    // `.find` returns the first rule whose pattern matches the text.
     const rule = WEATHER_ICON_RULES.find(([pattern]) => pattern.test(forecast_text));
     if (!rule) {
         return UNKNOWN_WEATHER_ICON;
@@ -360,6 +471,10 @@ function pick_weather_icon(forecast_text, is_daytime) {
  *
  * Temperature, humidity and wind come from the nearest reporting station;
  * the condition text and high/low come from the forecast.
+ *
+ *
+ * `Promise.all` starts both downloads at the same time and waits for both,
+ * which is faster than doing them one after another.
  *
  * @param {string} zip_code Five-digit ZIP code.
  * @returns {Promise<object>} Place, temperature, humidity, wind, condition,
@@ -376,7 +491,9 @@ async function fetch_weather(zip_code) {
     if (periods.length === 0) {
         throw new CollectorError(`No forecast for ${zip_code}`);
     }
+    // Destructuring: `current_period` is the first item of `periods`.
     const [current_period] = periods;
+    // Weather stations report Celsius; convert to Fahrenheit if we have it.
     const celsius = as_number(observation?.temperature?.value);
     const temperature = celsius === null ? as_number(current_period.temperature) : (celsius * 9) / 5 + 32;
     if (temperature === null) {
@@ -405,11 +522,16 @@ async function fetch_weather(zip_code) {
 // --------------------------------------------------------------------------
 
 /**
+ * Turns one raw CNBC quote into the simple object the page displays.
+ * Prices arrive as text like "1,234.50", so commas are removed before
+ * converting to a number.
+ *
  * @param {string} symbol Requested ticker.
  * @param {object|undefined} quote The matching CNBC quote, if any.
  * @returns {object} A stock entry; `ok` is false if the quote is unusable.
  */
 function build_stock_entry(symbol, quote) {
+    // `/,/g` is a regular expression matching every comma.
     const price = Number.parseFloat(String(quote?.last).replace(/,/g, ""));
     if (!quote || quote.code !== 0 || Number.isNaN(price)) {
         return { ok: false, label: symbol, error: "Symbol not found" };
@@ -424,6 +546,7 @@ function build_stock_entry(symbol, quote) {
         name: String(quote.name ?? symbol),
         price: String(quote.last),
         change_percent: percent || "0.00%",
+        // Nested one-line if/else: up, down, or flat. The page uses this to colour it.
         direction: change > 0 ? "up" : change < 0 ? "down" : "flat",
         points: "",
     };
@@ -431,6 +554,10 @@ function build_stock_entry(symbol, quote) {
 
 /**
  * Fetch quotes for all tickers in a single request.
+ *
+ * `new Map(...)` builds a lookup table (symbol -> quote) so each ticker can
+ * be found directly instead of searching the list every time.
+ *
  * @param {string[]} symbols Ticker symbols such as `AAPL`.
  * @returns {Promise<object>} A section with `entries`.
  */
@@ -438,6 +565,7 @@ async function collect_stocks(symbols) {
     if (symbols.length === 0) {
         return { ok: false, error: "No tickers configured", entries: [] };
     }
+    // URLSearchParams builds the `?a=1&b=2` part of a URL and escapes it safely.
     const query = new URLSearchParams({
         symbols: symbols.join("|"),
         requestMethod: "itv",
@@ -470,6 +598,9 @@ async function collect_stocks(symbols) {
 // --------------------------------------------------------------------------
 
 /**
+ * Finds the first direct child element with a given tag name.
+ * Used to read RSS/Atom feeds (XML).
+ *
  * @param {Element} parent XML element.
  * @param {string} local_name Child element name without namespace prefix.
  * @returns {Element|null} The first matching direct child.
@@ -479,6 +610,8 @@ function find_child(parent, local_name) {
 }
 
 /**
+ * Gets the text inside a named child element, with spaces trimmed.
+ *
  * @param {Element} parent XML element.
  * @param {string} local_name Child element name.
  * @returns {string} Trimmed child text, or "".
@@ -488,6 +621,9 @@ function child_text(parent, local_name) {
 }
 
 /**
+ * Only lets http(s) links through, so a feed can't sneak in a
+ * `javascript:` link that would run code when clicked.
+ *
  * @param {string} link A URL from a feed.
  * @returns {string} The URL if it is http(s), otherwise "".
  */
@@ -500,6 +636,8 @@ function safe_link(link) {
 }
 
 /**
+ * Converts a date string from a feed into a timestamp (milliseconds).
+ *
  * @param {string} raw_date RFC 822 or ISO 8601 text.
  * @returns {number|null} Milliseconds since the epoch, or null.
  */
@@ -515,12 +653,15 @@ function parse_feed_date(raw_date) {
  * @throws {CollectorError} If the XML is invalid.
  */
 function parse_feed(xml_text) {
+    // DOMParser is built into the browser and turns XML text into elements
+    // we can search through.
     const document_root = new DOMParser().parseFromString(xml_text, "application/xml");
     if (document_root.getElementsByTagName("parsererror").length > 0) {
         throw new CollectorError("Feed is not valid XML");
     }
 
     const root = document_root.documentElement;
+    // RSS feeds wrap items in <channel>; Atom feeds do not. Handle each shape.
     const channel = find_child(root, "channel");
     if (channel) {
         const source = child_text(channel, "title");
@@ -547,12 +688,17 @@ function parse_feed(xml_text) {
 
 /**
  * Merge several feeds into one newest-first list.
+ *
+ * `Promise.allSettled` waits for every feed whether it succeeds or fails,
+ * so one broken feed does not hide the others.
+ *
  * @param {string[]} feed_urls Feed URLs (the server must send CORS headers).
  * @param {number} max_items Maximum number of entries to return.
  * @param {number} now_ms Current time, used for relative ages.
  * @returns {Promise<object>} A section with `ok`, `error` and `entries`.
  */
 async function collect_rss(feed_urls, max_items, now_ms) {
+    // Download all feeds at once; `results` says whether each one worked.
     const results = await Promise.allSettled(
         feed_urls.map(async (feed_url) => parse_feed(await fetch_text(feed_url))),
     );
@@ -566,6 +712,8 @@ async function collect_rss(feed_urls, max_items, now_ms) {
         }
     });
 
+    // Chain: drop untitled entries -> sort newest first -> keep the first
+    // `max_items` -> reshape into what the page displays.
     const items = entries
         .filter((entry) => entry.title)
         .sort((first, second) => (second.published ?? 0) - (first.published ?? 0))
@@ -587,6 +735,9 @@ async function collect_rss(feed_urls, max_items, now_ms) {
 // --------------------------------------------------------------------------
 
 /**
+ * Pulls just the numbers out of Linode's `[[time, value], ...]` pairs,
+ * keeping only samples newer than `since_ms`.
+ *
  * @param {*} series Linode `[[timestamp_ms, value], ...]` list.
  * @param {number} since_ms Ignore samples older than this.
  * @returns {number[]} Sample values in time order.
@@ -602,6 +753,8 @@ function series_values(series, since_ms) {
 }
 
 /**
+ * Finds the most recent time in a Linode series.
+ *
  * @param {*} series Linode series.
  * @returns {number} The newest timestamp in the series, or 0.
  */
@@ -614,6 +767,8 @@ function latest_timestamp(series) {
 }
 
 /**
+ * Calculates the newest value, the average, and the highest value.
+ *
  * @param {number[]} values A non-empty list of numbers.
  * @returns {{latest: number, average: number, peak: number}} Summary.
  */
@@ -626,12 +781,17 @@ function summarize(values) {
 }
 
 /**
+ * Builds one Linode card's worth of data (CPU and network) for a time
+ * window such as the last hour. The strings it returns are ready to display.
+ *
  * @param {string} label Window label such as "1 hour".
  * @param {number} window_ms Window length in milliseconds.
  * @param {object} stats Linode `data` object.
  * @returns {object} One CPU and network view, `ok: false` without samples.
  */
 function build_linode_view(label, window_ms, stats) {
+    // "Now" is taken from the newest sample, not the clock, so a slightly
+    // delayed Linode feed still fills the chart.
     const since_ms = latest_timestamp(stats.cpu) - window_ms;
     const cpu_values = series_values(stats.cpu, since_ms);
     const in_values = series_values(stats.netv4?.in, since_ms);
@@ -641,6 +801,8 @@ function build_linode_view(label, window_ms, stats) {
     }
 
     const cpu = summarize(cpu_values);
+    // `...` spreads each list into separate arguments for Math.max. The extra
+    // `1` stops the chart scale from becoming zero when traffic is idle.
     const network_peak = Math.max(...in_values, ...out_values, 1);
     return {
         label,
@@ -670,6 +832,8 @@ async function collect_linode(credentials) {
     if (!payload?.data || typeof payload.data !== "object") {
         throw new CollectorError("Linode returned no statistics");
     }
+    // `.map` runs a function on every item and collects the results: one
+    // view per time window.
     const views = LINODE_WINDOWS.map(({ label, window_ms }) => build_linode_view(label, window_ms, payload.data));
     return { ok: true, error: "", views };
 }
@@ -680,6 +844,10 @@ async function collect_linode(credentials) {
 
 /**
  * Collect one weather entry per ZIP code; a failing ZIP never fails the rest.
+ *
+ * Each ZIP code is wrapped in try/catch so one failure is handled locally
+ * and the other ZIP codes still show.
+ *
  * @param {string[]} zip_codes Five-digit ZIP codes.
  * @returns {Promise<object>} A section with `entries`.
  */
@@ -688,6 +856,7 @@ async function collect_weather(zip_codes) {
         zip_codes.map(async (zip_code) => {
             try {
                 const item = await fetch_weather(zip_code);
+                // Spread `item`'s fields into a new object, then add `label`.
                 return { ok: true, error: "", ...item, label: item.place };
             } catch (error) {
                 console.warn(`ZIP ${zip_code}: ${error.message}`);
@@ -705,12 +874,17 @@ async function collect_weather(zip_codes) {
 }
 
 /**
+ * Makes a stand-in collector for a feature that is switched off, so the
+ * rest of the code does not need special cases. It returns a function
+ * (a "closure" that remembers `message` and `empty_key`).
+ *
  * @param {string} message Explanation shown in the panel.
  * @param {string} empty_key Name of the list the renderer expects.
  * @returns {function(): Promise<object>} A collector that does no network
  *     work and reports the panel as not configured.
  */
 function not_configured(message, empty_key) {
+    // `[empty_key]` uses the variable's value as the property name.
     return async () => ({ ok: false, complete: true, error: message, [empty_key]: [] });
 }
 
@@ -723,6 +897,9 @@ function not_configured(message, empty_key) {
 function build_section_definitions(config) {
     const refresh = config.refresh_minutes;
     const credentials = config.credentials;
+    // Each section has: a name; a `signature` (the settings it depends on,
+    // used to spot config changes); how long to cache it; and a `collect`
+    // function that does the actual download.
     return [
         {
             name: "weather",
@@ -748,6 +925,11 @@ function build_section_definitions(config) {
 }
 
 /**
+ * Reads a section from localStorage without any network call, so the page
+ * can show old data instantly while fresh data loads. The saved
+ * `signature` must match the current settings; otherwise (for example if
+ * you changed ZIP codes in meta.yml) the old data is ignored.
+ *
  * @param {string} name Section name.
  * @param {*} signature Config fingerprint of the section.
  * @returns {object|null} The cached section (even if expired), or null if
@@ -755,11 +937,14 @@ function build_section_definitions(config) {
  */
 function load_cached_section(name, signature) {
     const cached = read_storage(name);
+    // Comparing as JSON text is an easy way to check two lists are equal.
     const same_config = cached && JSON.stringify(cached.signature) === JSON.stringify(signature);
     return same_config && cached.data ? cached.data : null;
 }
 
 /**
+ * Decides whether saved data is still new enough to skip downloading.
+ *
  * @param {object|null} cached Cache record.
  * @param {*} signature Current config fingerprint.
  * @param {number} ttl_ms Freshness window of a fully successful fetch.
@@ -785,6 +970,11 @@ function is_fresh(cached, signature, ttl_ms, now_ms) {
  * If a refetch fails and older good data exists, that data is kept and
  * marked `stale`, so a flaky or slow connection does not blank the page.
  *
+ *
+ * Plain-language flow: (1) if cached data is fresh, return it; (2) otherwise
+ * download; (3) if the download failed but we have older good data, keep
+ * the old data and mark it stale; (4) save the result and return it.
+ *
  * @param {{name: string, signature: *, ttl_minutes: number,
  *     collect: function(): Promise<object>}} definition Section definition.
  * @param {number} [now_ms] Current time.
@@ -792,12 +982,14 @@ function is_fresh(cached, signature, ttl_ms, now_ms) {
  *     whether it was just refetched (so the caller should re-render).
  */
 async function refresh_section(definition, now_ms = Date.now()) {
+    // Destructuring: pull four fields out of `definition` into variables.
     const { name, signature, ttl_minutes, collect } = definition;
     const cached = read_storage(name);
     if (is_fresh(cached, signature, ttl_minutes * 60 * 1000, now_ms)) {
         return { section: cached.data, fetched: false };
     }
 
+    // `let` (not `const`) because `section` is assigned below, maybe twice.
     let section;
     try {
         section = await collect();
@@ -805,6 +997,7 @@ async function refresh_section(definition, now_ms = Date.now()) {
         console.warn(`${name}: ${error.message}`);
         section = { ok: false, error: error.message, entries: [], views: [], metrics: [] };
     }
+    // `??` fills in `complete` only if the collector did not set it.
     section.complete = section.complete ?? section.ok;
     section.stale = false;
     section.updated = format_clock(now_ms);
@@ -812,6 +1005,7 @@ async function refresh_section(definition, now_ms = Date.now()) {
     const same_config = cached && JSON.stringify(cached.signature) === JSON.stringify(signature);
     if (!section.ok && same_config && cached.data?.ok) {
         console.warn(`${name}: showing stale data (${section.error})`);
+        // Copy the old data and flag it as stale.
         section = { ...cached.data, stale: true, complete: false };
     }
 
@@ -819,12 +1013,15 @@ async function refresh_section(definition, now_ms = Date.now()) {
     return { section, fetched: true };
 }
 
+// Publish only the functions other modules need; everything else stays private.
 namespace.collectors = {
     build_section_definitions,
     load_cached_section,
     refresh_section,
     collect_rss,
 };
+// Run the function above now. `window.HomeDashboard` is the shared object all
+// modules attach to; `|| {}` creates it if it does not exist yet.
 })(window.HomeDashboard = window.HomeDashboard || {});
 
 
@@ -852,6 +1049,7 @@ function create_element(tag_name, class_name = "", text = "") {
     if (class_name) {
         element.className = class_name;
     }
+    // `textContent` inserts plain text, never HTML, so API data can't inject markup.
     if (text) {
         element.textContent = text;
     }
@@ -867,6 +1065,7 @@ function create_element(tag_name, class_name = "", text = "") {
  */
 function create_parent(tag_name, class_name, children) {
     const element = create_element(tag_name, class_name);
+    // `.filter(Boolean)` throws away null/empty items before appending.
     element.append(...children.filter(Boolean));
     return element;
 }
@@ -878,12 +1077,16 @@ function create_parent(tag_name, class_name, children) {
  * @returns {SVGElement} The new element.
  */
 function create_svg(tag_name, attributes) {
+    // SVG elements need the special SVG "namespace" or the browser ignores them.
     const element = document.createElementNS(SVG_NAMESPACE, tag_name);
     Object.entries(attributes).forEach(([name, value]) => element.setAttribute(name, value));
     return element;
 }
 
 /**
+ * Builds a small filled trend chart as an SVG element (SVG is a way to
+ * draw shapes in HTML). Returns null when there is nothing to draw.
+ *
  * @param {string} points SVG polyline points.
  * @param {string} [tone] One of accent, up, down, flat, warn.
  * @returns {SVGElement|null} A filled sparkline, or null without points.
@@ -892,6 +1095,7 @@ function create_sparkline(points, tone = "accent") {
     if (!points) {
         return null;
     }
+    // aria-hidden hides the decorative chart from screen readers.
     const svg = create_svg("svg", {
         class: `sparkline tone-${tone}`,
         viewBox: "0 0 120 32",
@@ -900,6 +1104,7 @@ function create_sparkline(points, tone = "accent") {
         focusable: "false",
     });
     svg.append(
+        // The extra corner points close the shape along the bottom edge.
         create_svg("polygon", { class: "sparkline-area", points: `${points} 120,32 0,32` }),
         create_svg("polyline", { class: "sparkline-line", points }),
     );
@@ -907,6 +1112,9 @@ function create_sparkline(points, tone = "accent") {
 }
 
 /**
+ * Builds a small chart with two lines drawn together (used for network
+ * download vs. upload).
+ *
  * @param {string} first_points Points for the first line.
  * @param {string} second_points Points for the second line.
  * @returns {SVGElement|null} A two-line chart, or null without points.
@@ -930,6 +1138,9 @@ function create_dual_sparkline(first_points, second_points) {
 }
 
 /**
+ * Builds the small "stale since ..." label shown when the newest download
+ * failed and old data is being shown instead.
+ *
  * @param {object} section A section with `stale` and `updated`.
  * @returns {HTMLElement|null} A "stale since" badge, or null.
  */
@@ -943,6 +1154,8 @@ function create_stale_badge(section) {
 }
 
 /**
+ * Builds the top row of a card: a title plus an optional stale badge.
+ *
  * @param {string} title Card title.
  * @param {object|null} [section] Section used for the stale badge.
  * @returns {HTMLElement} A card header.
@@ -959,6 +1172,8 @@ function create_card_header(title, section = null, title_id = "") {
 }
 
 /**
+ * Builds a dimmed paragraph used for status text like "unavailable".
+ *
  * @param {string} text Message text.
  * @returns {HTMLElement} A muted paragraph.
  */
@@ -971,6 +1186,8 @@ function create_message(text) {
 // --------------------------------------------------------------------------
 
 /**
+ * Builds the HTML card for one ZIP code's weather.
+ *
  * @param {object} place A weather entry.
  * @param {object} section The weather section.
  * @returns {HTMLElement} A weather card.
@@ -983,6 +1200,7 @@ function create_weather_card(place, section) {
         ]);
     }
 
+    // Each stat is a [label, value] pair; "—" is shown when a value is missing.
     const stat_items = [
         ["Humidity", place.humidity === null ? "—" : `${place.humidity}%`],
         ["Wind", place.wind === null ? "—" : `${place.wind} mph`],
@@ -1016,6 +1234,9 @@ function create_weather_card(place, section) {
 }
 
 /**
+ * Draws all the weather cards into their container.
+ * `replaceChildren` swaps out everything inside the container at once.
+ *
  * @param {HTMLElement} container The weather container.
  * @param {object} section The weather section.
  */
@@ -1029,10 +1250,13 @@ function render_weather(container, section) {
         );
         return;
     }
+    // One card per ZIP code.
     container.replaceChildren(...section.entries.map((place) => create_weather_card(place, section)));
 }
 
 /**
+ * Draws the Markets card: one row per ticker.
+ *
  * @param {HTMLElement} container The stocks container.
  * @param {object} section The stocks section.
  */
@@ -1048,6 +1272,7 @@ function render_stocks(container, section) {
         return;
     }
 
+    // Build one <li> row per ticker.
     const rows = section.entries.map((quote) => {
         const symbol = create_element("span", "stock-symbol", quote.label);
         if (!quote.ok) {
@@ -1071,6 +1296,9 @@ function render_stocks(container, section) {
 }
 
 /**
+ * Draws the News card. Links open in a new tab, and `rel` stops the new
+ * page from getting access to this one.
+ *
  * @param {HTMLElement} container The RSS container.
  * @param {object} section The RSS section.
  */
@@ -1106,6 +1334,8 @@ function render_rss(container, section) {
 }
 
 /**
+ * Builds the card for one Linode time window (CPU and network).
+ *
  * @param {object} view One Linode time-window view.
  * @param {object} section The Linode section.
  * @returns {HTMLElement} A card for the view.
@@ -1143,6 +1373,8 @@ function create_linode_card(view, section) {
 }
 
 /**
+ * Draws the server stats cards, or one error card if the data failed.
+ *
  * @param {HTMLElement} container The Linode container.
  * @param {object} section The Linode section.
  */
@@ -1168,6 +1400,8 @@ namespace.render = {
         linode: render_linode,
     },
 };
+// Run the function above now. `window.HomeDashboard` is the shared object all
+// modules attach to; `|| {}` creates it if it does not exist yet.
 })(window.HomeDashboard = window.HomeDashboard || {});
 
 
@@ -1209,12 +1443,16 @@ function render_clock(moment) {
 function start_minute_ticker(on_tick) {
     const tick = () => {
         on_tick(new Date());
+        // Schedule the next tick for the start of the next minute: the time left
+        // in this minute is 60,000 ms minus the ms already elapsed in it.
         window.setTimeout(tick, MINUTE_MS - (Date.now() % MINUTE_MS));
     };
     tick();
 }
 
 namespace.clock = { render_clock, start_minute_ticker };
+// Run the function above now. `window.HomeDashboard` is the shared object all
+// modules attach to; `|| {}` creates it if it does not exist yet.
 })(window.HomeDashboard = window.HomeDashboard || {});
 
 
@@ -1230,6 +1468,10 @@ const WEEKDAYS_IN_WEEK = 7;
 const MAX_CALENDAR_CELLS = 42;
 
 /**
+ * Formats a date as `YYYY-MM-DD` using the local time zone.
+ * That format sorts correctly as plain text, so `"2026-12-24" < "2026-12-30"`
+ * works for comparing dates.
+ *
  * @param {Date} moment Any date.
  * @returns {string} The local date as `YYYY-MM-DD`.
  */
@@ -1239,7 +1481,11 @@ function to_iso_date(moment) {
     return `${moment.getFullYear()}-${month}-${day}`;
 }
 
-/** @returns {Set<string>} ISO due dates of tasks that are not checked. */
+/**
+ * Collects the due dates of tasks that are not checked off yet, so the
+ * calendar can highlight those days.
+ * @returns {Set<string>} ISO due dates of tasks that are not checked.
+ */
 function read_open_due_dates() {
     const due_dates = new Set();
     document.querySelectorAll(".task").forEach((task) => {
@@ -1302,12 +1548,17 @@ function render_calendar(year, month) {
     const first_of_month = new Date(year, month, 1);
     title.textContent = first_of_month.toLocaleDateString([], { month: "long", year: "numeric" });
 
+    // The grid starts on the Sunday on or before the 1st. `getDay()` is 0 for
+    // Sunday, so subtracting it moves back to that Sunday. Day 0 or negative
+    // values are valid: JavaScript rolls them into the previous month.
     const first_cell = new Date(year, month, 1 - first_of_month.getDay());
     const today_iso = to_iso_date(new Date());
     const due_dates = read_open_due_dates();
 
     const header_cells = [];
     for (let weekday = 0; weekday < WEEKDAYS_IN_WEEK; weekday += 1) {
+        // Jan 1, 2023 was a Sunday, so this walks Sunday..Saturday just to get
+        // localized weekday names.
         const weekday_date = new Date(2023, 0, 1 + weekday);
         const header = document.createElement("div");
         header.className = "calendar-weekday";
@@ -1321,6 +1572,8 @@ function render_calendar(year, month) {
     header_row.append(...header_cells);
     header_row.setAttribute("role", "row");
     const rows = [header_row];
+    // Walk through all 42 cells (6 weeks x 7 days). `%` is the remainder, so a
+    // new row only starts when `offset` is a multiple of 7.
     for (let offset = 0; offset < MAX_CALENDAR_CELLS; offset += 1) {
         if (offset % WEEKDAYS_IN_WEEK !== 0) {
             continue;
@@ -1342,7 +1595,9 @@ function render_calendar(year, month) {
     grid.replaceChildren(...rows);
 }
 
-/** Restore saved check states and flag overdue tasks. */
+/**
+ * Restores saved checkbox states and marks overdue tasks.
+ */
 function apply_task_state() {
     const today_iso = to_iso_date(new Date());
     document.querySelectorAll(".task").forEach((task) => {
@@ -1372,6 +1627,8 @@ function apply_task_state() {
  *     current date; call it when the day changes.
  */
 function start_schedule() {
+    // The month currently on screen. Arrow functions below share this object
+    // (a closure), so they all see the same up-to-date values.
     const visible = { year: 0, month: 0 };
 
     const show_current_month = () => {
@@ -1383,6 +1640,8 @@ function start_schedule() {
         apply_task_state();
         render_calendar(visible.year, visible.month);
     };
+    // `delta` is -1 for previous month, +1 for next. `new Date` handles
+    // wrapping past December or before January for us.
     const shift_month = (delta) => {
         const shifted = new Date(visible.year, visible.month + delta, 1);
         visible.year = shifted.getFullYear();
@@ -1390,6 +1649,8 @@ function start_schedule() {
         redraw();
     };
 
+    // `addEventListener` runs our function whenever the user clicks. The `?.`
+    // quietly skips it if the button doesn't exist on this page.
     document.getElementById("calendar-previous")?.addEventListener("click", () => shift_month(-1));
     document.getElementById("calendar-next")?.addEventListener("click", () => shift_month(1));
     document.getElementById("calendar-today")?.addEventListener("click", () => {
@@ -1419,6 +1680,8 @@ function start_schedule() {
 }
 
 namespace.schedule = { start_schedule };
+// Run the function above now. `window.HomeDashboard` is the shared object all
+// modules attach to; `|| {}` creates it if it does not exist yet.
 })(window.HomeDashboard = window.HomeDashboard || {});
 
 
@@ -1436,11 +1699,14 @@ namespace.schedule = { start_schedule };
 (function (namespace) {
 "use strict";
 
+// Pull in what the other modules published (they were defined above, so they
+// already exist by the time this module runs).
 const { start_minute_ticker, render_clock } = namespace.clock;
 const { start_schedule } = namespace.schedule;
 const { build_section_definitions, load_cached_section, refresh_section } = namespace.collectors;
 const { RENDERERS } = namespace.render;
 
+// Which page element (by its `id` in the HTML) each section is drawn into.
 const CONTAINER_IDS = {
     weather: "weather",
     stocks: "stocks",
@@ -1448,6 +1714,9 @@ const CONTAINER_IDS = {
 };
 
 /**
+ * Reads the settings that generate.py embedded in the page as a
+ * `<script type="application/json">` block. Returns null if it is broken.
+ *
  * @returns {object|null} The config embedded by generate.py, or null.
  */
 function read_config() {
@@ -1473,6 +1742,10 @@ function show_section(name, section) {
 }
 
 /**
+ * Checks every section and downloads the ones that are due. Sections
+ * refresh in parallel, and `in_flight` stops a slow download from being
+ * started twice.
+ *
  * Refresh every due section, skipping any whose request is still running.
  * @param {object[]} definitions Section definitions.
  * @param {Set<string>} in_flight Names of sections currently refreshing.
@@ -1497,12 +1770,17 @@ async function refresh_due_sections(definitions, in_flight) {
     );
 }
 
-/** Start the dashboard. */
+/**
+ * Starts the dashboard: draw cached data, then begin the once-a-minute
+ * check that keeps everything current.
+ */
 function start_dashboard() {
+    // 1. Calendar and tasks need no network, so start them first.
     const redraw_schedule = start_schedule();
     const config = read_config();
     const definitions = config ? build_section_definitions(config) : [];
 
+    // 2. Show whatever is saved from last time, so the page isn't empty.
     definitions.forEach((definition) => {
         const cached = load_cached_section(definition.name, definition.signature);
         if (cached) {
@@ -1510,6 +1788,8 @@ function start_dashboard() {
         }
     });
 
+    // 3. Every minute: update the clock, redraw the calendar if the date
+    // rolled over (e.g. at midnight), and refresh any sections that are due.
     const in_flight = new Set();
     let displayed_day = new Date().toDateString();
     start_minute_ticker((moment) => {
@@ -1522,5 +1802,8 @@ function start_dashboard() {
     });
 }
 
+// Run everything once the script loads.
 start_dashboard();
+// Run the function above now. `window.HomeDashboard` is the shared object all
+// modules attach to; `|| {}` creates it if it does not exist yet.
 })(window.HomeDashboard = window.HomeDashboard || {});
