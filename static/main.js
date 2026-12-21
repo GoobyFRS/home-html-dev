@@ -852,7 +852,27 @@ async function collect_linode(credentials) {
     const views = LINODE_WINDOWS.map(({ label, window_ms }) =>
         window_ms === longest.window_ms ? longest_view : build_linode_view(label, window_ms, payload.data, scale),
     );
-    return { ok: true, error: "", views };
+    // Monthly transfer is optional: a failure here never hides the charts.
+    let transfer = null;
+    try {
+        const usage = await fetch_json(`${LINODE_URL}${credentials.linode_id}/transfer`, {
+            headers: { Authorization: `Bearer ${credentials.linode_token}` },
+        });
+        const used_gb = as_number(usage?.used);
+        const quota_gb = as_number(usage?.quota);
+        if (used_gb !== null && quota_gb !== null && quota_gb > 0) {
+            // Linode reports `used` in bytes and `quota` in GB.
+            const used_gb_value = used_gb / 1e9;
+            transfer = {
+                used_text: `${used_gb_value.toFixed(1)} GB`,
+                quota_text: `${quota_gb} GB`,
+                percent: Math.min(100, (used_gb_value / quota_gb) * 100),
+            };
+        }
+    } catch {
+        transfer = null;
+    }
+    return { ok: true, error: "", views, transfer };
 }
 
 // --------------------------------------------------------------------------
@@ -1449,6 +1469,7 @@ function create_overlay_chart(layers) {
  * @returns {HTMLElement} One combined card.
  */
 function create_linode_overlay_card(views, section) {
+    const transfer = section.transfer || null;
     const card = create_parent("article", "card stats-card stats-card-wide linode-neon", [
         create_card_header("Nextcloud · Linode", section),
     ]);
@@ -1495,6 +1516,17 @@ function create_linode_overlay_card(views, section) {
             ]),
         ]),
     );
+    if (transfer) {
+        const bar_fill = create_element("span", "transfer-fill");
+        bar_fill.style.width = `${transfer.percent.toFixed(1)}%`;
+        card.append(
+            create_parent("div", "transfer", [
+                create_element("span", "metric-label", "Transfer"),
+                create_element("span", "metric-value", `${transfer.used_text} / ${transfer.quota_text}`),
+                create_parent("span", "transfer-bar", [bar_fill]),
+            ]),
+        );
+    }
     return card;
 }
 

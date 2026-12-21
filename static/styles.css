@@ -148,7 +148,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 
 .layout {
     display: grid;
-    grid-template-columns: minmax(240px, 20rem) minmax(0, 1fr) minmax(260px, 23rem);
+    grid-template-columns: minmax(240px, 20rem) minmax(0, 1fr); /* map column removed; was: ... minmax(260px, 23rem) */
     gap: var(--gap);
     padding: 0 var(--gap) var(--gap);
     align-items: stretch;
@@ -159,8 +159,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--gap);
     padding: 0 var(--gap) var(--gap);
-    align-items: start;
+    align-items: stretch;
 }
+
+.top-row .column > * { flex: 1; }
 
 .column { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .stack { display: flex; flex-direction: column; gap: var(--gap); }
@@ -300,8 +302,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 
 /* ---- Server statistics ---------------------------------------------------- */
 
-.stats-row { display: block; }
-.stats-row > div { display: contents; }
+.stats-row { display: flex; flex-direction: column; }
+.stats-row > div { display: flex; flex: 1; }
+.stats-row .stats-card { flex: 1; }
 .stats-card-wide { grid-column: span 2; }
 
 #stocks, .rss-slot { display: contents; }
@@ -341,6 +344,34 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .linode-neon .overlay-chart { height: 40px; }
 .linode-neon .sparkline-line { filter: drop-shadow(0 0 3px currentColor); }
 .linode-neon .sparkline-area { opacity: 0.16; }
+
+.transfer {
+    display: grid;
+    grid-template-columns: 4.5rem 1fr;
+    align-items: baseline;
+    gap: 4px 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 43, 214, 0.35);
+}
+
+.transfer .metric-label { color: var(--neon-pink); font-size: 0.85rem; }
+.transfer .metric-value { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.transfer-bar {
+    grid-column: 1 / -1;
+    height: 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.transfer-fill {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, var(--neon-cyan), var(--neon-pink));
+    box-shadow: 0 0 8px var(--neon-pink);
+}
 
 .neon-key { display: block; margin-bottom: 8px; font-size: 0.78rem; }
 .neon-long { color: var(--neon-purple); }
