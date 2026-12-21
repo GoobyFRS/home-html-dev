@@ -46,14 +46,14 @@
     </header>
 
     <main class="layout" id="dashboard-main" tabindex="-1">
-        <aside class="column column-left" aria-label="Weather, calendar and markets">
+        <aside class="column column-left" aria-label="Weather and markets">
             {% include "partials/weather.html" %}
-            {% include "partials/calendar.html" %}
             {% include "partials/stocks.html" %}
         </aside>
 
-        <section class="column column-center" aria-label="Map and server statistics">
+        <section class="column column-center" aria-label="Server statistics, calendar and map">
             {% include "partials/system_stats.html" %}
+            {% include "partials/calendar.html" %}
             {% include "partials/map.html" %}
         </section>
 
