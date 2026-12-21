@@ -27,6 +27,7 @@ Static site generator plus a client-side dashboard.
 - `generate.py`: loads and validates `meta.yml` (ZIPs, tickers, URLs, tasks, refresh intervals, template name), reads `.env`, renders a Jinja2 template, and writes `index.html` only if content changed. Credentials and config are embedded in the page as JSON.
 - `templates/`: `base.html` is the shared accessible shell. `standard.html` extends it as the current theme. `thanksgiving-theme.html` is an alternate theme. `partials/` holds one file per widget.
 - `static/main.js`: single classic-script bundle (no ES modules, so it works on `file://`). It holds the collectors, rendering, and UI. Order modules by dependency.
+- `main.js` sections, in order (banner comments): storage/HTTP helpers, formatting/charts, weather, stocks, RSS, Linode, section definitions and caching, sections/UI. New data source = collector plus section definition plus partial template.
 - All live data (NWS weather, CNBC quotes, Linode stats, RSS) is fetched in the browser. Each section caches in `localStorage` with its own `refresh_minutes`. The page checks what is due once a minute. A failed refresh shows cached data with a stale badge.
 - News/RSS: parsing hooks exist in `main.js`, but the card is intentionally "Pending" until the FreshRSS feed is wired into the section definitions.
 
