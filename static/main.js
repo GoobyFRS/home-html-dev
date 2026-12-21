@@ -1252,8 +1252,8 @@ function create_weather_card(place, section) {
                 create_element("p", "weather-temp", `${place.temperature}°F`),
                 create_element("p", "weather-condition", place.condition),
             ]),
+            stats,
         ]),
-        stats,
     ]);
 }
 
