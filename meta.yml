@@ -40,8 +40,12 @@ map:
 # Tasks may be plain strings or {title, due: YYYY-MM-DD, done: true}.
 tasks:
   - title: Ruby Dr Apptmnt
-    due: 2026-12-24
-  - title: Pay Seattle Ticket
-    due: 2026-12-30
+    due: 2026-12-22
+  - title: Joe Birthday
+    due: 2026-12-20
+  - title: Christmas
+    due: 2026-12-25
+  - title: New Years
+    due: 2026-12-31
 
 
