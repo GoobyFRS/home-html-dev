@@ -192,6 +192,19 @@ def _validate_stock_symbols(metadata: dict[str, Any]) -> list[str]:
     return symbols
 
 
+def _validate_feed_url(value: Any, field_name: str) -> str:
+    """Validate an absolute http(s) URL or a same-site path such as ``/freshrss/...``.
+
+    A path is served through the dashboard's own Caddy reverse proxy, which
+    avoids CORS entirely (but does not work when the page is opened from disk).
+    """
+    if isinstance(value, str) and value.strip().startswith("/") and not value.strip().startswith("//"):
+        if ".." in value:
+            raise ValueError(f"{field_name} must not contain '..'")
+        return value.strip()
+    return _validate_http_url(value, field_name)
+
+
 def _validate_rss(metadata: dict[str, Any]) -> tuple[str, list[str], int]:
     """Return the FreshRSS URL, other feed URLs and the maximum entries.
 
@@ -201,7 +214,7 @@ def _validate_rss(metadata: dict[str, Any]) -> tuple[str, list[str], int]:
     rss = _optional_mapping(metadata, "rss")
     raw_freshrss_url = rss.get("freshrss_url")
     freshrss_url = (
-        _validate_http_url(raw_freshrss_url, "rss.freshrss_url") if raw_freshrss_url else ""
+        _validate_feed_url(raw_freshrss_url, "rss.freshrss_url") if raw_freshrss_url else ""
     )
     query = urllib.parse.parse_qs(urllib.parse.urlparse(freshrss_url).query)
     if "token" in query:

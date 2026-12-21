@@ -1008,7 +1008,8 @@ async function collect_public_ip() {
 function build_feed_urls(config) {
     const feed_urls = [];
     if (config.freshrss_url) {
-        const freshrss = new URL(config.freshrss_url);
+        // A leading "/" path goes through the dashboard's own Caddy proxy.
+        const freshrss = new URL(config.freshrss_url, document.baseURI);
         if (config.credentials.freshrss_token) {
             freshrss.searchParams.set("token", config.credentials.freshrss_token);
         }

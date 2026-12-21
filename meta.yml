@@ -27,10 +27,11 @@ fin_stock:
   ticker3: aapl
 
 # News card. freshrss_url is the FreshRSS RSS output WITHOUT token=; the
-# token comes from FRESHRSS_API_KEY in .env. Feed servers must send CORS headers.
+# token comes from FRESHRSS_API_KEY in .env. Absolute feed URLs need CORS headers.
 rss:
   max_items: 8
-  freshrss_url: http://100.78.18.95:3002/i/?a=rss&user=matt
+  # Proxied by Caddy (/freshrss/* -> 100.78.18.95:3002), so no CORS is needed.
+  freshrss_url: /freshrss/i/?a=rss&user=matt
   # feeds:              # optional extra public feeds (no token added)
   #   - https://example.com/feed.xml
 

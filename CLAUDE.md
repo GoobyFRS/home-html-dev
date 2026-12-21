@@ -29,7 +29,7 @@ Static site generator plus a client-side dashboard.
 - `static/main.js`: single classic-script bundle (no ES modules, so it works on `file://`). It holds the collectors, rendering, and UI. Order modules by dependency.
 - `main.js` sections, in order (banner comments): storage/HTTP helpers, formatting/charts, weather, stocks, RSS, Linode, section definitions and caching, sections/UI. New data source = collector plus section definition plus partial template.
 - All live data (NWS weather, CNBC quotes, Linode stats, RSS) is fetched in the browser. Each section caches in `localStorage` with its own `refresh_minutes`. The page checks what is due once a minute. A failed refresh shows cached data with a stale badge.
-- News/RSS: `rss.freshrss_url` in `meta.yml` (no `token=`), token from `FRESHRSS_API_KEY` in `.env`, appended in the browser by `build_feed_urls`. Feed servers must send CORS headers.
+- News/RSS: `rss.freshrss_url` in `meta.yml` (no `token=`), token from `FRESHRSS_API_KEY` in `.env`, appended in the browser by `build_feed_urls`. It is a same-site path (`/freshrss/...`) reverse-proxied by Caddy to avoid CORS, so News does not load via `file://`. Absolute feed URLs need CORS headers.
 
 ## Conventions (from `.github/copilot-instructions.md`)
 
