@@ -68,6 +68,7 @@ DEFAULT_REFRESH_MINUTES: dict[str, int] = {
     "stocks": 60,
     "rss": 30,
     "linode": 15,
+    "public_ip": 480,
 }
 MAX_REFRESH_MINUTES = 1440
 DEFAULT_RSS_ITEMS = 8

@@ -141,7 +141,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .hero-date { margin-top: 6px; font-size: 1.15rem; color: rgba(230, 237, 243, 0.85); }
 
 .hero-side { text-align: right; }
-.hero-title { font-size: 1rem; font-weight: 600; color: rgba(230, 237, 243, 0.85); }
+.hero-ip { font-size: 1rem; font-weight: 600; color: rgba(230, 237, 243, 0.85); font-variant-numeric: tabular-nums; }
+.hero-ip.is-stale { opacity: 0.6; }
 
 /* ---- Layout --------------------------------------------------------------- */
 

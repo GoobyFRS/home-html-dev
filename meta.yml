@@ -13,6 +13,7 @@ refresh_minutes:
   stocks: 60
   rss: 30
   linode: 30
+  public_ip: 480
 
 # Quote ZIP codes that start with 0.
 weather:

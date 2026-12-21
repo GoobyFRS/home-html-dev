@@ -80,6 +80,10 @@ const METERS_PER_SECOND_TO_MPH = 2.23694;
 
 const STOCK_URL = "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol";
 const LINODE_URL = "https://api.linode.com/v4/linode/instances/";
+// ipify returns {"ip": "..."}; CORS-enabled and keyless.
+const PUBLIC_IP_URL = "https://api.ipify.org?format=json";
+// Loose IPv4/IPv6 character check; ipify is trusted, this just guards rendering.
+const IP_PATTERN = /^[0-9a-fA-F:.]{3,45}$/;
 
 // The two time ranges shown for the server stats. Each becomes one card.
 const LINODE_WINDOWS = [
@@ -874,6 +878,20 @@ async function collect_weather(zip_codes) {
 }
 
 /**
+ * Look up the public IP address through ipify.
+ *
+ * @returns {Promise<object>} A section with `ip`.
+ * @throws {CollectorError} If the response has no usable address.
+ */
+async function collect_public_ip() {
+    const payload = await fetch_json(PUBLIC_IP_URL);
+    if (typeof payload?.ip !== "string" || !IP_PATTERN.test(payload.ip)) {
+        throw new CollectorError("Invalid response from ipify");
+    }
+    return { ok: true, complete: true, error: "", ip: payload.ip };
+}
+
+/**
  * Makes a stand-in collector for a feature that is switched off, so the
  * rest of the code does not need special cases. It returns a function
  * (a "closure" that remembers `message` and `empty_key`).
@@ -912,6 +930,12 @@ function build_section_definitions(config) {
             signature: config.stock_symbols,
             ttl_minutes: refresh.stocks,
             collect: () => collect_stocks(config.stock_symbols),
+        },
+        {
+            name: "public_ip",
+            signature: "ipify",
+            ttl_minutes: refresh.public_ip,
+            collect: collect_public_ip,
         },
         {
             name: "linode",
@@ -1392,8 +1416,20 @@ function render_linode(container, section) {
     container.setAttribute("aria-busy", "false");
 }
 
+/**
+ * Shows the public IP in the header.
+ *
+ * @param {HTMLElement} container The header IP element.
+ * @param {object} section The public IP section.
+ */
+function render_public_ip(container, section) {
+    container.textContent = section.ok ? section.ip : "IP unavailable";
+    container.classList.toggle("is-stale", Boolean(section.stale));
+}
+
 namespace.render = {
     RENDERERS: {
+        public_ip: render_public_ip,
         weather: render_weather,
         stocks: render_stocks,
         rss: render_rss,
@@ -1711,6 +1747,7 @@ const CONTAINER_IDS = {
     weather: "weather",
     stocks: "stocks",
     linode: "linode",
+    public_ip: "public-ip",
 };
 
 /**

@@ -38,7 +38,8 @@
                 <p class="hero-date" id="clock-date"></p>
             </div>
             <div class="hero-side">
-                <h1 class="hero-title">{{ meta.title }}</h1>
+                <h1 class="visually-hidden">{{ meta.title }}</h1>
+                <p class="hero-ip" id="public-ip" aria-label="Public IP address" aria-busy="true"></p>
                 {% block hero_greeting %}{% endblock %}
             </div>
         </div>
