@@ -80,6 +80,9 @@ const METERS_PER_SECOND_TO_MPH = 2.23694;
 
 const STOCK_URL = "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol";
 const LINODE_URL = "https://api.linode.com/v4/linode/instances/";
+// Longview's data API (the only place Linode exposes memory use).
+const LONGVIEW_URL = "https://longview.linode.com/fetch";
+const LONGVIEW_MEMORY_KEYS = ["Memory.real.used", "Memory.real.free", "Memory.real.buffers", "Memory.real.cache"];
 // ipify returns {"ip": "..."}; CORS-enabled and keyless.
 const PUBLIC_IP_URL = "https://api.ipify.org?format=json";
 // Loose IPv4/IPv6 character check; ipify is trusted, this just guards rendering.
@@ -872,7 +875,53 @@ async function collect_linode(credentials) {
     } catch {
         transfer = null;
     }
-    return { ok: true, error: "", views, transfer };
+    return { ok: true, error: "", views, transfer, memory: await collect_longview_memory(credentials) };
+}
+
+/**
+ * Reads the newest memory numbers from Longview. Optional: any failure
+ * returns null so the rest of the Linode card still shows.
+ *
+ * @param {{longview_key?: string}} credentials Credentials from generate.py.
+ * @returns {Promise<{used_text: string, total_text: string, percent: number}|null>}
+ */
+async function collect_longview_memory(credentials) {
+    if (!credentials.longview_key) {
+        return null;
+    }
+    try {
+        const body = new URLSearchParams({
+            api_key: credentials.longview_key,
+            api_action: "getLatestValue",
+            keys: JSON.stringify(LONGVIEW_MEMORY_KEYS),
+        });
+        const payload = await fetch_json(LONGVIEW_URL, { method: "POST", body });
+        const data = Array.isArray(payload) ? payload[0]?.DATA : payload?.DATA;
+        // Values arrive as a number or a list of {x, y} points; take the newest.
+        const read_kb = (key) => {
+            const raw = data?.[key];
+            const value = Array.isArray(raw) ? raw[raw.length - 1]?.y : raw;
+            return as_number(value);
+        };
+        const [used, free, buffers, cache] = LONGVIEW_MEMORY_KEYS.map(read_kb);
+        if ([used, free, buffers, cache].includes(null)) {
+            return null;
+        }
+        // Longview reports kilobytes. Buffers/cache count as available, so
+        // they are not part of "used".
+        const total_kb = used + free + buffers + cache;
+        if (total_kb <= 0) {
+            return null;
+        }
+        const to_gb = (kilobytes) => (kilobytes * 1024) / 1e9;
+        return {
+            used_text: `${to_gb(used).toFixed(2)} GB`,
+            total_text: `${to_gb(total_kb).toFixed(2)} GB`,
+            percent: Math.min(100, (used / total_kb) * 100),
+        };
+    } catch {
+        return null;
+    }
 }
 
 // --------------------------------------------------------------------------
@@ -972,7 +1021,7 @@ function build_section_definitions(config) {
         },
         {
             name: "linode",
-            signature: credentials.linode_id,
+            signature: `${credentials.linode_id}:${credentials.longview_key || ""}`,
             ttl_minutes: refresh.linode,
             collect: config.linode_enabled
                 ? () => collect_linode(credentials)
@@ -1470,6 +1519,7 @@ function create_overlay_chart(layers) {
  */
 function create_linode_overlay_card(views, section) {
     const transfer = section.transfer || null;
+    const memory = section.memory || null;
     const card = create_parent("article", "card stats-card stats-card-wide linode-neon", [
         create_card_header("Nextcloud · Linode", section),
     ]);
@@ -1516,6 +1566,17 @@ function create_linode_overlay_card(views, section) {
             ]),
         ]),
     );
+    if (memory) {
+        const memory_fill = create_element("span", "transfer-fill");
+        memory_fill.style.width = `${memory.percent.toFixed(1)}%`;
+        card.append(
+            create_parent("div", "transfer memory", [
+                create_element("span", "metric-label", "RAM"),
+                create_element("span", "metric-value", `${memory.used_text} / ${memory.total_text}`),
+                create_parent("span", "transfer-bar", [memory_fill]),
+            ]),
+        );
+    }
     if (transfer) {
         const bar_fill = create_element("span", "transfer-fill");
         bar_fill.style.width = `${transfer.percent.toFixed(1)}%`;

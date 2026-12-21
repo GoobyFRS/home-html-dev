@@ -60,6 +60,7 @@ ASSET_PATH_PATTERN = re.compile(r"^/?[A-Za-z0-9._/-]+$")
 SYMBOL_PATTERN = re.compile(r"^[A-Z0-9.^=-]{1,12}$")
 ZIP_PATTERN = re.compile(r"^\d{5}$")
 NUMERIC_ID_PATTERN = re.compile(r"^\d{1,20}$")
+LONGVIEW_KEY_PATTERN = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 DEFAULT_TITLE = "Home"
 # Minutes each data source stays cached in the browser before it is fetched
 # again. Overridable per section under ``refresh_minutes`` in meta.yml.
@@ -452,6 +453,16 @@ def _is_tracked_by_git(file_path: Path) -> bool:
     return result.returncode == 0
 
 
+def _longview_key_or_empty(value: str) -> str:
+    """Return ``value`` if it looks like a Longview client key, else "" (with a warning)."""
+    if not value:
+        return ""
+    if LONGVIEW_KEY_PATTERN.match(value):
+        return value
+    write_log("LONGVIEW_API_KEY has unexpected characters; ignoring it.", level="WARNING")
+    return ""
+
+
 def _numeric_or_empty(value: str, name: str) -> str:
     """Return ``value`` if it is a numeric ID, or "" (with a warning) if not."""
     if not value:
@@ -483,6 +494,7 @@ def build_client_config(
         "linode_id": _numeric_or_empty(
             environment.get("LINODE_COMPUTE_ID", ""), "LINODE_COMPUTE_ID"
         ),
+        "longview_key": _longview_key_or_empty(environment.get("LONGVIEW_API_KEY", "")),
     }
     return {
         "weather_zips": metadata["weather_zips"],

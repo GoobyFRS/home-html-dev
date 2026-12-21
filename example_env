@@ -1,2 +1,3 @@
 LINODE_RO_API=your_key
 LINODE_COMPUTE_ID=your_key
+LONGVIEW_API_KEY=optional_longview_client_key

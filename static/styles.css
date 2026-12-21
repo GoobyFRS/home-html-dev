@@ -355,6 +355,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
     border-top: 1px solid rgba(255, 43, 214, 0.35);
 }
 
+.transfer.memory { margin-top: 12px; }
+.transfer + .transfer { margin-top: 8px; padding-top: 0; border-top: 0; }
+
 .transfer .metric-label { color: var(--neon-pink); font-size: 0.85rem; }
 .transfer .metric-value { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 
