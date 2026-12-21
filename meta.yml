@@ -26,11 +26,13 @@ fin_stock:
   ticker2: tmus
   ticker3: aapl
 
-# RSS is pending the local FreshRSS instance; the News card shows "Pending".
-# rss:
-#   max_items: 8
-#   feeds:
-#     - http://freshrss.lan/i/?a=rss&user=you&token=...   # server must send CORS headers
+# News card. freshrss_url is the FreshRSS RSS output WITHOUT token=; the
+# token comes from FRESHRSS_API_KEY in .env. Feed servers must send CORS headers.
+rss:
+  max_items: 8
+  freshrss_url: http://freshrss.lan/i/?a=rss&user=you
+  # feeds:              # optional extra public feeds (no token added)
+  #   - https://example.com/feed.xml
 
 # Embedded in the middle of the page.
 map:

@@ -61,6 +61,8 @@ SYMBOL_PATTERN = re.compile(r"^[A-Z0-9.^=-]{1,12}$")
 ZIP_PATTERN = re.compile(r"^\d{5}$")
 NUMERIC_ID_PATTERN = re.compile(r"^\d{1,20}$")
 LONGVIEW_KEY_PATTERN = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+# FreshRSS authentication tokens are plain alphanumeric strings.
+FRESHRSS_TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
 DEFAULT_TITLE = "Home"
 # Minutes each data source stays cached in the browser before it is fetched
 # again. Overridable per section under ``refresh_minutes`` in meta.yml.
@@ -190,9 +192,23 @@ def _validate_stock_symbols(metadata: dict[str, Any]) -> list[str]:
     return symbols
 
 
-def _validate_rss(metadata: dict[str, Any]) -> tuple[list[str], int]:
-    """Return validated feed URLs and the maximum number of entries."""
+def _validate_rss(metadata: dict[str, Any]) -> tuple[str, list[str], int]:
+    """Return the FreshRSS URL, other feed URLs and the maximum entries.
+
+    ``rss.freshrss_url`` must not contain the token: it is added in the
+    browser from ``FRESHRSS_API_KEY`` so it never lands in ``meta.yml``.
+    """
     rss = _optional_mapping(metadata, "rss")
+    raw_freshrss_url = rss.get("freshrss_url")
+    freshrss_url = (
+        _validate_http_url(raw_freshrss_url, "rss.freshrss_url") if raw_freshrss_url else ""
+    )
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(freshrss_url).query)
+    if "token" in query:
+        raise ValueError(
+            "rss.freshrss_url must not contain token=; put it in .env as FRESHRSS_API_KEY"
+        )
+
     raw_feeds = rss.get("feeds") or []
     if not isinstance(raw_feeds, list) or len(raw_feeds) > MAX_RSS_FEEDS:
         raise ValueError(f"rss.feeds must be a list of at most {MAX_RSS_FEEDS} URLs")
@@ -203,7 +219,7 @@ def _validate_rss(metadata: dict[str, Any]) -> tuple[list[str], int]:
         raise ValueError("rss.max_items must be an integer")
     if not 1 <= max_items <= MAX_RSS_ITEMS:
         raise ValueError(f"rss.max_items must be between 1 and {MAX_RSS_ITEMS}")
-    return feeds, max_items
+    return freshrss_url, feeds, max_items
 
 
 def _validate_refresh_minutes(metadata: dict[str, Any]) -> dict[str, int]:
@@ -309,7 +325,8 @@ def _validate_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
         normalized_metadata[asset_field] = normalized_metadata.get(asset_field) or ""
     normalized_metadata["weather_zips"] = _validate_zip_codes(metadata)
     normalized_metadata["stock_symbols"] = _validate_stock_symbols(metadata)
-    feeds, max_items = _validate_rss(metadata)
+    freshrss_url, feeds, max_items = _validate_rss(metadata)
+    normalized_metadata["freshrss_url"] = freshrss_url
     normalized_metadata["rss_feeds"] = feeds
     normalized_metadata["rss_max_items"] = max_items
     normalized_metadata["refresh_minutes"] = _validate_refresh_minutes(metadata)
@@ -463,6 +480,16 @@ def _longview_key_or_empty(value: str) -> str:
     return ""
 
 
+def _freshrss_token_or_empty(value: str) -> str:
+    """Return ``value`` if it looks like a FreshRSS token, else "" (with a warning)."""
+    if not value:
+        return ""
+    if FRESHRSS_TOKEN_PATTERN.match(value):
+        return value
+    write_log("FRESHRSS_API_KEY has unexpected characters; ignoring it.", level="WARNING")
+    return ""
+
+
 def _numeric_or_empty(value: str, name: str) -> str:
     """Return ``value`` if it is a numeric ID, or "" (with a warning) if not."""
     if not value:
@@ -495,11 +522,15 @@ def build_client_config(
             environment.get("LINODE_COMPUTE_ID", ""), "LINODE_COMPUTE_ID"
         ),
         "longview_key": _longview_key_or_empty(environment.get("LONGVIEW_API_KEY", "")),
+        "freshrss_token": _freshrss_token_or_empty(environment.get("FRESHRSS_API_KEY", "")),
     }
     return {
         "weather_zips": metadata["weather_zips"],
         "stock_symbols": metadata["stock_symbols"],
         "refresh_minutes": metadata["refresh_minutes"],
+        "freshrss_url": metadata["freshrss_url"],
+        "rss_feeds": metadata["rss_feeds"],
+        "rss_max_items": metadata["rss_max_items"],
         "linode_enabled": bool(credentials["linode_token"] and credentials["linode_id"]),
         "credentials": credentials,
     }

@@ -601,7 +601,7 @@ async function collect_stocks(symbols) {
 }
 
 // --------------------------------------------------------------------------
-// RSS / Atom (not wired up yet: pending the local FreshRSS instance)
+// RSS / Atom (FreshRSS output plus optional public feeds)
 // --------------------------------------------------------------------------
 
 /**
@@ -974,6 +974,25 @@ async function collect_public_ip() {
 }
 
 /**
+ * List every feed to read: the FreshRSS output (with its token added, if
+ * one is set) followed by any extra public feeds from meta.yml.
+ *
+ * @param {object} config The `dashboard-config` JSON.
+ * @returns {string[]} Feed URLs ready to fetch.
+ */
+function build_feed_urls(config) {
+    const feed_urls = [];
+    if (config.freshrss_url) {
+        const freshrss = new URL(config.freshrss_url);
+        if (config.credentials.freshrss_token) {
+            freshrss.searchParams.set("token", config.credentials.freshrss_token);
+        }
+        feed_urls.push(freshrss.href);
+    }
+    return feed_urls.concat(config.rss_feeds || []);
+}
+
+/**
  * Makes a stand-in collector for a feature that is switched off, so the
  * rest of the code does not need special cases. It returns a function
  * (a "closure" that remembers `message` and `empty_key`).
@@ -997,6 +1016,7 @@ function not_configured(message, empty_key) {
 function build_section_definitions(config) {
     const refresh = config.refresh_minutes;
     const credentials = config.credentials;
+    const feed_urls = build_feed_urls(config);
     // Each section has: a name; a `signature` (the settings it depends on,
     // used to spot config changes); how long to cache it; and a `collect`
     // function that does the actual download.
@@ -1018,6 +1038,15 @@ function build_section_definitions(config) {
             signature: "ipify",
             ttl_minutes: refresh.public_ip,
             collect: collect_public_ip,
+        },
+        {
+            name: "rss",
+            // Plain URLs only, so the token is not copied into localStorage.
+            signature: [config.freshrss_url, ...(config.rss_feeds || [])],
+            ttl_minutes: refresh.rss,
+            collect: feed_urls.length > 0
+                ? () => collect_rss(feed_urls, config.rss_max_items, Date.now())
+                : not_configured("Not configured: set rss.freshrss_url in meta.yml", "entries"),
         },
         {
             name: "linode",
@@ -1944,6 +1973,7 @@ const CONTAINER_IDS = {
     weather: "weather",
     stocks: "stocks",
     linode: "linode",
+    rss: "rss",
     public_ip: "public-ip",
 };
 

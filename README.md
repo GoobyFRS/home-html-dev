@@ -15,7 +15,7 @@ The site uses vanilla HTML, CSS, JavaScript, and a small Python 3 generator.
 - Market quotes and percentage changes for configured ticker symbols.
 - Nextcloud/Linode CPU and network charts for 1-hour and 12-hour windows.
 - Embedded map iframe.
-- Pending News card ready for a future FreshRSS connection.
+- News card fed by a FreshRSS instance (plus optional public feeds).
 - Responsive dark dashboard with frosted-glass cards and themed background images.
 
 ### Layout
@@ -48,7 +48,7 @@ opening the page through `file://`.
 | Weather | National Weather Service and Zippopotam | None |
 | Markets | Unofficial CNBC quote endpoint | None |
 | Server statistics | Linode instance stats API | Read-only token and instance ID |
-| News | FreshRSS-compatible RSS/Atom feed | Pending; feed URL planned |
+| News | FreshRSS RSS output, optional RSS/Atom feeds | FreshRSS authentication token |
 | Map | URL configured in `meta.yml` | Depends on embedded service |
 
 The page checks due sources once per minute. Each section has an independent
@@ -86,6 +86,7 @@ Fill in only the settings you use:
 ```dotenv
 LINODE_RO_API=read_only_token
 LINODE_COMPUTE_ID=numeric_instance_id
+FRESHRSS_API_KEY=freshrss_authentication_token
 ```
 
 ## Configuration
@@ -99,7 +100,9 @@ Edit [`meta.yml`](meta.yml) to control:
 - `fin_stock` ticker symbols as a list or mapping
 - `map.title` and `map.url`
 - `tasks` as strings or mappings with `title`, `due`, and `done`
-- Reserved RSS settings under `rss.feeds` and `rss.max_items`
+- `rss.freshrss_url` (FreshRSS RSS output, without `token=`), optional
+  `rss.feeds`, and `rss.max_items`. The token is read from `FRESHRSS_API_KEY`
+  and added in the browser, so it never goes in `meta.yml`.
 
 Quote ZIP codes that begin with `0`. YAML can otherwise interpret them as
 integers. Market symbols and the Linode instance ID are validated during
@@ -170,8 +173,6 @@ deploy-homepage.sh           Environment-specific Linux/Caddy deployment helper
 
 - New Relic is no longer part of the page, collector code, configuration, or
   environment setup.
-- RSS parsing and rendering hooks remain in `main.js`, but News is intentionally
-  pending until `rss` data is wired into the dashboard section definitions.
 - `collectors.py` is retained as inactive reference code under the project
   convention for superseded implementations; `generate.py` does not import it.
 - `deploy-homepage.sh` is specific to the author's Linux paths and Caddy

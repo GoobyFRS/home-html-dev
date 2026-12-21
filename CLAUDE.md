@@ -11,7 +11,7 @@ Personal home dashboard. Not for public use and not a polished project. Served a
 ```sh
 python -m venv venv && source venv/bin/activate
 python -m pip install -r requirements.txt
-cp example_env .env        # LINODE_RO_API, LINODE_COMPUTE_ID (optional)
+cp example_env .env        # LINODE_RO_API, LINODE_COMPUTE_ID, FRESHRSS_API_KEY (optional)
 python generate.py         # validates meta.yml, renders index.html, logs to latest.log
 ```
 
@@ -29,7 +29,7 @@ Static site generator plus a client-side dashboard.
 - `static/main.js`: single classic-script bundle (no ES modules, so it works on `file://`). It holds the collectors, rendering, and UI. Order modules by dependency.
 - `main.js` sections, in order (banner comments): storage/HTTP helpers, formatting/charts, weather, stocks, RSS, Linode, section definitions and caching, sections/UI. New data source = collector plus section definition plus partial template.
 - All live data (NWS weather, CNBC quotes, Linode stats, RSS) is fetched in the browser. Each section caches in `localStorage` with its own `refresh_minutes`. The page checks what is due once a minute. A failed refresh shows cached data with a stale badge.
-- News/RSS: parsing hooks exist in `main.js`, but the card is intentionally "Pending" until the FreshRSS feed is wired into the section definitions.
+- News/RSS: `rss.freshrss_url` in `meta.yml` (no `token=`), token from `FRESHRSS_API_KEY` in `.env`, appended in the browser by `build_feed_urls`. Feed servers must send CORS headers.
 
 ## Conventions (from `.github/copilot-instructions.md`)
 
