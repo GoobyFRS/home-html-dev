@@ -1042,7 +1042,8 @@ function not_configured(message, empty_key) {
 function build_section_definitions(config) {
     const refresh = config.refresh_minutes;
     const credentials = config.credentials;
-    const feed_urls = build_feed_urls(config);
+    // News/RSS card replaced by Discord; see the commented "rss" entry below.
+    // const feed_urls = build_feed_urls(config);
     // Each section has: a name; a `signature` (the settings it depends on,
     // used to spot config changes); how long to cache it; and a `collect`
     // function that does the actual download.
@@ -1065,15 +1066,15 @@ function build_section_definitions(config) {
             ttl_minutes: refresh.public_ip,
             collect: collect_public_ip,
         },
-        {
-            name: "rss",
-            // Plain URLs only, so the token is not copied into localStorage.
-            signature: [config.freshrss_url, ...(config.rss_feeds || [])],
-            ttl_minutes: refresh.rss,
-            collect: feed_urls.length > 0
-                ? () => collect_rss(feed_urls, config.rss_max_items, Date.now())
-                : not_configured("Not configured: set rss.freshrss_url in meta.yml", "entries"),
-        },
+        // {
+        //     name: "rss",
+        //     // Plain URLs only, so the token is not copied into localStorage.
+        //     signature: [config.freshrss_url, ...(config.rss_feeds || [])],
+        //     ttl_minutes: refresh.rss,
+        //     collect: feed_urls.length > 0
+        //         ? () => collect_rss(feed_urls, config.rss_max_items, Date.now())
+        //         : not_configured("Not configured: set rss.freshrss_url in meta.yml", "entries"),
+        // },
         {
             name: "linode",
             signature: `${credentials.linode_id}:${credentials.longview_key || ""}`,

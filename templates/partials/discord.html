@@ -1,0 +1,12 @@
+{# Discord's official server widget. Enable it in Server Settings > Widget. #}
+<section class="card discord-card" aria-label="Discord">
+    {% if meta.discord_server_id %}
+    <iframe class="discord-frame"
+            src="https://discord.com/widget?id={{ meta.discord_server_id }}&amp;theme=dark"
+            title="Discord server"
+            referrerpolicy="no-referrer"
+            sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"></iframe>
+    {% else %}
+    <p class="muted discord-empty">Set <code>discord.server_id</code> in meta.yml to show your server here.</p>
+    {% endif %}
+</section>

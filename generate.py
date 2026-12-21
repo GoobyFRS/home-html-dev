@@ -205,6 +205,18 @@ def _validate_feed_url(value: Any, field_name: str) -> str:
     return _validate_http_url(value, field_name)
 
 
+def _validate_discord(metadata: dict[str, Any]) -> str:
+    """Return the numeric Discord server (guild) ID, or "" if unset."""
+    discord = _optional_mapping(metadata, "discord")
+    raw_server_id = discord.get("server_id")
+    if raw_server_id is None or raw_server_id == "":
+        return ""
+    server_id = str(raw_server_id).strip()
+    if not NUMERIC_ID_PATTERN.match(server_id):
+        raise ValueError("discord.server_id must be a numeric Discord server ID")
+    return server_id
+
+
 def _validate_rss(metadata: dict[str, Any]) -> tuple[str, list[str], int]:
     """Return the FreshRSS URL, other feed URLs and the maximum entries.
 
@@ -344,6 +356,7 @@ def _validate_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
     normalized_metadata["rss_max_items"] = max_items
     normalized_metadata["refresh_minutes"] = _validate_refresh_minutes(metadata)
     normalized_metadata["tasks"] = _validate_tasks(metadata)
+    normalized_metadata["discord_server_id"] = _validate_discord(metadata)
 
     map_config = _optional_mapping(metadata, "map")
     map_url = map_config.get("url")

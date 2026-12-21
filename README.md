@@ -15,7 +15,7 @@ The site uses vanilla HTML, CSS, JavaScript, and a small Python 3 generator.
 - Market quotes and percentage changes for configured ticker symbols.
 - Nextcloud/Linode CPU and network charts for 1-hour and 12-hour windows.
 - Embedded map iframe.
-- News card fed by a FreshRSS instance (plus optional public feeds).
+- Discord server widget (replaces the News/FreshRSS card, kept commented out).
 - Responsive dark dashboard with frosted-glass cards and themed background images.
 
 ### Layout
@@ -48,7 +48,8 @@ opening the page through `file://`.
 | Weather | National Weather Service and Zippopotam | None |
 | Markets | Unofficial CNBC quote endpoint | None |
 | Server statistics | Linode instance stats API | Read-only token and instance ID |
-| News | FreshRSS RSS output, optional RSS/Atom feeds | FreshRSS authentication token |
+| Discord | Official Discord server widget iframe | None (enable widget in server settings) |
+| News (inactive) | FreshRSS RSS output, optional RSS/Atom feeds | FreshRSS authentication token |
 | Map | URL configured in `meta.yml` | Depends on embedded service |
 
 The page checks due sources once per minute. Each section has an independent
@@ -100,6 +101,7 @@ Edit [`meta.yml`](meta.yml) to control:
 - `fin_stock` ticker symbols as a list or mapping
 - `map.title` and `map.url`
 - `tasks` as strings or mappings with `title`, `due`, and `done`
+- `discord.server_id`: numeric server ID for the Discord widget
 - `rss.freshrss_url` (FreshRSS RSS output, without `token=`), optional
   `rss.feeds`, and `rss.max_items`. The token is read from `FRESHRSS_API_KEY`
   and added in the browser, so it never goes in `meta.yml`.

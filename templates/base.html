@@ -72,8 +72,11 @@
             </section>
             #}
 
-            <aside class="column column-right" aria-label="News">
-                {% include "partials/rss.html" %}
+            {# News/RSS card replaced by Discord. To restore, swap the include back:
+            {% include "partials/rss.html" %}
+            #}
+            <aside class="column column-right" aria-label="Discord">
+                {% include "partials/discord.html" %}
             </aside>
         </div>
     </main>

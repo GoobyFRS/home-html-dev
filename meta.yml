@@ -26,14 +26,20 @@ fin_stock:
   ticker2: tmus
   ticker3: aapl
 
-# News card. freshrss_url is the FreshRSS RSS output WITHOUT token=; the
+# Discord server widget (right column). Enable it in Server Settings > Widget,
+# then copy the Server ID shown there. Quote it so YAML keeps it as text.
+discord:
+  server_id: ""
+
+# News card is replaced by Discord; kept for reference.
+# freshrss_url is the FreshRSS RSS output WITHOUT token=; the
 # token comes from FRESHRSS_API_KEY in .env. Absolute feed URLs need CORS headers.
-rss:
-  max_items: 8
-  # Proxied by Caddy (/freshrss/* -> 100.78.18.95:3002), so no CORS is needed.
-  freshrss_url: /freshrss/i/?a=rss&user=matt
-  # feeds:              # optional extra public feeds (no token added)
-  #   - https://example.com/feed.xml
+# rss:
+#   max_items: 8
+#   # Proxied by Caddy (/freshrss/* -> 100.78.18.95:3002), so no CORS is needed.
+#   freshrss_url: /freshrss/i/?a=rss&user=matt
+#   # feeds:              # optional extra public feeds (no token added)
+#   #   - https://example.com/feed.xml
 
 # Embedded in the middle of the page.
 map:
