@@ -643,6 +643,28 @@ function safe_link(link) {
 }
 
 /**
+ * Pick a readable source label for one feed item.
+ *
+ * FreshRSS's merged output titles its channel " | FreshRSS" and gives
+ * items no source, so fall back to the article's host name.
+ *
+ * @param {string} channel_title The feed's own title.
+ * @param {string} link The item's (already safe) link, or "".
+ * @returns {string} A label such as "status.linode.com".
+ */
+function feed_source_label(channel_title, link) {
+    const cleaned = channel_title.replace(/\s*\|\s*FreshRSS\s*$/i, "").trim();
+    if (cleaned) {
+        return cleaned;
+    }
+    try {
+        return new URL(link).hostname.replace(/^www\./, "");
+    } catch {
+        return channel_title.trim();
+    }
+}
+
+/**
  * Converts a date string from a feed into a timestamp (milliseconds).
  *
  * @param {string} raw_date RFC 822 or ISO 8601 text.
@@ -671,15 +693,18 @@ function parse_feed(xml_text) {
     // RSS feeds wrap items in <channel>; Atom feeds do not. Handle each shape.
     const channel = find_child(root, "channel");
     if (channel) {
-        const source = child_text(channel, "title");
+        const channel_title = child_text(channel, "title");
         return Array.from(channel.children)
             .filter((child) => child.localName === "item")
-            .map((item) => ({
-                title: child_text(item, "title"),
-                link: safe_link(child_text(item, "link")),
-                source,
-                published: parse_feed_date(child_text(item, "pubDate")),
-            }));
+            .map((item) => {
+                const link = safe_link(child_text(item, "link"));
+                return {
+                    title: child_text(item, "title"),
+                    link,
+                    source: feed_source_label(channel_title, link),
+                    published: parse_feed_date(child_text(item, "pubDate")),
+                };
+            });
     }
 
     const source = child_text(root, "title");

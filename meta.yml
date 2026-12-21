@@ -30,7 +30,7 @@ fin_stock:
 # token comes from FRESHRSS_API_KEY in .env. Feed servers must send CORS headers.
 rss:
   max_items: 8
-  freshrss_url: http://freshrss.lan/i/?a=rss&user=you
+  freshrss_url: http://100.78.18.95:3002/i/?a=rss&user=matt
   # feeds:              # optional extra public feeds (no token added)
   #   - https://example.com/feed.xml
 
