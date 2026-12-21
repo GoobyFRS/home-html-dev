@@ -80,6 +80,7 @@ MAX_WEATHER_LOCATIONS = 6
 MAX_STOCK_SYMBOLS = 12
 MAX_RSS_FEEDS = 10
 MAX_TASKS = 30
+MAX_LINKS = 30
 # MAX_SERVICES = 100  # Unused: the old "services" schema was replaced.
 
 
@@ -270,6 +271,32 @@ def _validate_refresh_minutes(metadata: dict[str, Any]) -> dict[str, int]:
     return refresh
 
 
+def _validate_links(metadata: dict[str, Any]) -> list[dict[str, str]]:
+    """Return header menu links as ``{"title", "url"}`` mappings.
+
+    Raises:
+        ValueError: If ``links`` is not a list of titled http(s) URLs.
+    """
+    raw_links = metadata.get("links") or []
+    if not isinstance(raw_links, list) or len(raw_links) > MAX_LINKS:
+        raise ValueError(f"meta.yml field 'links' must be a list of at most {MAX_LINKS}")
+
+    links = []
+    for raw_link in raw_links:
+        if not isinstance(raw_link, dict):
+            raise ValueError("Each link needs a title and a url")
+        title = raw_link.get("title")
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError("Each link needs a non-empty title")
+        links.append(
+            {
+                "title": title.strip(),
+                "url": _validate_http_url(raw_link.get("url"), f"links '{title.strip()}' url"),
+            }
+        )
+    return links
+
+
 def _validate_tasks(metadata: dict[str, Any]) -> list[dict[str, Any]]:
     """Return normalized tasks with display values and completion state.
 
@@ -356,6 +383,7 @@ def _validate_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
     normalized_metadata["rss_max_items"] = max_items
     normalized_metadata["refresh_minutes"] = _validate_refresh_minutes(metadata)
     normalized_metadata["tasks"] = _validate_tasks(metadata)
+    normalized_metadata["links"] = _validate_links(metadata)
     normalized_metadata["discord_server_id"] = _validate_discord(metadata)
 
     map_config = _optional_mapping(metadata, "map")

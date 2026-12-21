@@ -1746,6 +1746,38 @@ namespace.clock = { render_clock, start_minute_ticker };
 
 
 /**
+ * Header links menu. It is a native <details> element, so it opens and
+ * closes on its own; this only closes it on an outside click or Escape.
+ */
+(function () {
+"use strict";
+
+/**
+ * Wire up closing behavior for the links menu, if the page has one.
+ */
+function start_links_menu() {
+    const menu = document.getElementById("hero-links");
+    if (!menu) {
+        return;
+    }
+    document.addEventListener("click", (event) => {
+        if (menu.open && !menu.contains(event.target)) {
+            menu.open = false;
+        }
+    });
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && menu.open) {
+            menu.open = false;
+            menu.querySelector("summary")?.focus();
+        }
+    });
+}
+
+start_links_menu();
+})();
+
+
+/**
  * Calendar and task list. Both run entirely in the browser; task check
  * state is kept in localStorage on each device.
  */

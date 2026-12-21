@@ -1,0 +1,16 @@
+{# Header links menu, from `links` in meta.yml. <details> opens and closes
+   without JS; static/main.js only adds click-outside and Escape to close. #}
+{% if meta.links %}
+<details class="hero-links" id="hero-links">
+    <summary class="hero-links-toggle">Links <span aria-hidden="true">&#9662;</span></summary>
+    <ul class="hero-links-menu">
+        {% for link in meta.links %}
+        <li>
+            <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">
+                {{ link.title }}<span class="visually-hidden"> (opens in a new tab)</span>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+</details>
+{% endif %}

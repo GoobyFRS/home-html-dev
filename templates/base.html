@@ -33,13 +33,16 @@
         <div class="hero-photo" aria-hidden="true"></div>
         <div class="hero-content">
             <div class="hero-clock">
-                <p class="hero-weekday" id="clock-weekday"></p>
+                <p class="hero-dayline">
+                    <span class="hero-weekday" id="clock-weekday"></span>
+                    <span class="hero-date" id="clock-date"></span>
+                </p>
                 <time class="hero-time" id="clock-time"></time>
-                <p class="hero-date" id="clock-date"></p>
+                <p class="hero-ip" id="public-ip" aria-label="Public IP address" aria-busy="true"></p>
             </div>
             <div class="hero-side">
                 <h1 class="visually-hidden">{{ meta.title }}</h1>
-                <p class="hero-ip" id="public-ip" aria-label="Public IP address" aria-busy="true"></p>
+                {% include "partials/links.html" %}
                 {% block hero_greeting %}{% endblock %}
             </div>
         </div>

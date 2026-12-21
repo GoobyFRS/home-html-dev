@@ -102,6 +102,7 @@ Edit [`meta.yml`](meta.yml) to control:
 - `map.title` and `map.url`
 - `tasks` as strings or mappings with `title`, `due`, and `done`
 - `discord.server_id`: numeric server ID for the Discord widget
+- `links`: header dropdown entries, each with `title` and an http(s) `url`
 - `rss.freshrss_url` (FreshRSS RSS output, without `token=`), optional
   `rss.feeds`, and `rss.max_items`. The token is read from `FRESHRSS_API_KEY`
   and added in the browser, so it never goes in `meta.yml`.
