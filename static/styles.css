@@ -290,6 +290,104 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
     background: var(--warn);
 }
 
+/* ---- Calendar overlay (blocky voxel theme) -------------------------------- */
+
+/* Silkscreen pixel font (SIL OFL 1.1, see static/fonts/Silkscreen-OFL.txt). */
+@font-face {
+    font-family: "Silkscreen";
+    src: url("fonts/Silkscreen-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Silkscreen";
+    src: url("fonts/Silkscreen-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-display: swap;
+}
+
+.blocky {
+    --grass: #5d9b3a;
+    --grass-dark: #3f7a24;
+    --dirt: #866043;
+    --dirt-dark: #5e412c;
+    --stone: #7d7d7d;
+    --stone-dark: #4e4e4e;
+    --gold: #f5d33a;
+    --redstone: #e0201c;
+    --pixel-font: "Silkscreen", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    border: 3px solid #1e1e1e;
+    border-radius: 0;
+    background:
+        linear-gradient(var(--grass) 0 10px, var(--grass-dark) 10px 14px, transparent 14px),
+        repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0 8px, transparent 8px 16px),
+        repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 8px, transparent 8px 16px),
+        var(--dirt-dark);
+    padding-top: 22px;
+    image-rendering: pixelated;
+}
+
+.blocky .card-title {
+    color: #ffffff;
+    font-family: var(--pixel-font);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-shadow: 2px 2px 0 #3f3f3f;
+}
+
+.blocky .calendar-nav button {
+    border: 2px solid #000000;
+    border-radius: 0;
+    background: #6f6f6f;
+    box-shadow: inset 2px 2px 0 #a8a8a8, inset -2px -2px 0 #3a3a3a;
+    color: #ffffff;
+    font-family: var(--pixel-font);
+    font-weight: 700;
+    text-shadow: 1px 1px 0 #3f3f3f;
+}
+
+.blocky .calendar-nav button:hover {
+    background: #7f8fc9;
+    box-shadow: inset 2px 2px 0 #b4c0f0, inset -2px -2px 0 #4a5590;
+    color: #ffffa0;
+}
+
+.blocky .calendar-grid { gap: 3px; font-family: var(--pixel-font); font-weight: 700; }
+
+.blocky .calendar-weekday { color: #e8d9b0; text-shadow: 1px 1px 0 #2a1d12; }
+
+.blocky .calendar-day {
+    border-radius: 0;
+    background: var(--stone);
+    box-shadow: inset 2px 2px 0 #a0a0a0, inset -2px -2px 0 var(--stone-dark);
+    color: #ffffff;
+    text-shadow: 1px 1px 0 #3f3f3f;
+}
+
+.blocky .calendar-day.is-outside {
+    background: var(--dirt);
+    box-shadow: inset 2px 2px 0 #a07a58, inset -2px -2px 0 var(--dirt-dark);
+    color: #d9c4a6;
+    font-style: normal;
+}
+
+.blocky .calendar-day.is-today {
+    background: var(--gold);
+    box-shadow: inset 2px 2px 0 #fff3a0, inset -2px -2px 0 #b8901a, 0 0 0 2px #000000;
+    color: #3a2a00;
+    text-shadow: 1px 1px 0 #fff3a0;
+}
+
+.blocky .calendar-day.has-task::after {
+    bottom: 10%;
+    width: 6px;
+    height: 6px;
+    border-radius: 0;
+    background: var(--redstone);
+    box-shadow: 0 0 4px var(--redstone);
+}
+
 .task { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 6px 0; }
 .task + .task { border-top: 1px solid var(--border); }
 .task label { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
