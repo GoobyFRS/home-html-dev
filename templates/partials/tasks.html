@@ -1,24 +1,34 @@
-<section class="card tasks-card" id="tasks" aria-labelledby="tasks-title">
-    <header class="card-header"><h2 class="card-title" id="tasks-title">Tasks</h2></header>
-    {% if meta.tasks %}
-    <ul class="task-list">
-        {% for task in meta.tasks %}
-        <li class="task">
-            <label>
-                <input type="checkbox" class="task-checkbox" data-task-key="{{ task.title }}"{% if task.done %} checked{% endif %}>
-                <span class="task-title">{{ task.title }}</span>
-            </label>
-            {% if task.due %}
-            <time class="task-due" datetime="{{ task.due }}" data-due="{{ task.due }}"
-                  data-due-label="{{ task.due_label }}"
-                  aria-label="Due {{ task.due_label }}">
-                {{ task.due }}<span class="task-overdue"> · Overdue</span>
-            </time>
-            {% endif %}
-        </li>
-        {% endfor %}
-    </ul>
-    {% else %}
-    <p class="muted">No tasks. Add some under <code>tasks</code> in meta.yml.</p>
-    {% endif %}
+<section class="card tasks-card win95" id="tasks" aria-labelledby="tasks-title">
+    {# Windows 95 style window: title bar, sunken list panel, status bar. #}
+    <header class="card-header win95-titlebar">
+        <h2 class="card-title" id="tasks-title">Tasks</h2>
+        {# Decorative only; the window controls do nothing. #}
+        <span class="win95-controls" aria-hidden="true">
+            <span class="win95-control">_</span><span class="win95-control">&#9633;</span><span class="win95-control">&times;</span>
+        </span>
+    </header>
+    <div class="win95-panel">
+        {% if meta.tasks %}
+        <ul class="task-list">
+            {% for task in meta.tasks %}
+            <li class="task">
+                <label>
+                    <input type="checkbox" class="task-checkbox" data-task-key="{{ task.title }}"{% if task.done %} checked{% endif %}>
+                    <span class="task-title">{{ task.title }}</span>
+                </label>
+                {% if task.due %}
+                <time class="task-due" datetime="{{ task.due }}" data-due="{{ task.due }}"
+                      data-due-label="{{ task.due_label }}"
+                      aria-label="Due {{ task.due_label }}">
+                    {{ task.due }}<span class="task-overdue"> · Overdue</span>
+                </time>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="muted">No tasks. Add some under <code>tasks</code> in meta.yml.</p>
+        {% endif %}
+    </div>
+    <p class="win95-statusbar" aria-hidden="true">{{ meta.tasks | length if meta.tasks else 0 }} object(s)</p>
 </section>
