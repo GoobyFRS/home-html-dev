@@ -94,7 +94,7 @@ FRESHRSS_API_KEY=freshrss_authentication_token
 
 Edit [`meta.yml`](meta.yml) to control:
 
-- `template`: currently `standard.html`
+- `template`: currently `vaporwave.html` (`standard.html` is the GitHub-dark theme)
 - `title`, `favicon`, `header_img`, and `background_img`
 - `refresh_minutes` for weather, markets, RSS, and Linode
 - `weather` ZIP codes as a list or mapping
@@ -162,7 +162,8 @@ example_env                 Supported environment-variable template
 requirements.txt            Pinned Python dependencies
 templates/
   base.html                 Shared accessible page shell
-  standard.html             Current complete theme
+  vaporwave.html            Current theme (neon vaporwave)
+  standard.html             GitHub-dark theme
   partials/                 Widget markup
 static/
   main.js                   All browser collectors, rendering, and UI behavior

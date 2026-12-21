@@ -1,5 +1,5 @@
-# Template in templates/: standard.html is the current complete theme.
-template: standard.html
+# Template in templates/: vaporwave.html (current) or standard.html (GitHub dark).
+template: vaporwave.html
 title: Home
 
 # favicon: /static/favicon.png
