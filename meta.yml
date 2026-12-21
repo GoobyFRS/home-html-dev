@@ -29,7 +29,7 @@ fin_stock:
 # Discord server widget (right column). Enable it in Server Settings > Widget,
 # then copy the Server ID shown there. Quote it so YAML keeps it as text.
 discord:
-  server_id: ""
+  server_id: "917544192559956019"
 
 # News card is replaced by Discord; kept for reference.
 # freshrss_url is the FreshRSS RSS output WITHOUT token=; the
