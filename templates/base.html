@@ -45,22 +45,35 @@
         </div>
     </header>
 
-    <main class="layout" id="dashboard-main" tabindex="-1">
-        <aside class="column column-left" aria-label="Weather and markets">
-            {% include "partials/weather.html" %}
-            {% include "partials/stocks.html" %}
-        </aside>
+    <main id="dashboard-main" tabindex="-1">
+        <div class="top-row">
+            <section class="column" aria-label="Weather">
+                {% include "partials/weather.html" %}
+            </section>
+            <section class="column" aria-label="Server statistics">
+                {% include "partials/system_stats.html" %}
+            </section>
+            <section class="column" aria-label="Calendar">
+                {% include "partials/calendar.html" %}
+            </section>
+            <section class="column" aria-label="Tasks">
+                {% include "partials/tasks.html" %}
+            </section>
+        </div>
 
-        <section class="column column-center" aria-label="Server statistics, calendar and map">
-            {% include "partials/system_stats.html" %}
-            {% include "partials/calendar.html" %}
-            {% include "partials/map.html" %}
-        </section>
+        <div class="layout">
+            <aside class="column column-left" aria-label="Markets">
+                {% include "partials/stocks.html" %}
+            </aside>
 
-        <aside class="column column-right" aria-label="Tasks and news">
-            {% include "partials/tasks.html" %}
-            {% include "partials/rss.html" %}
-        </aside>
+            <section class="column column-center" aria-label="Map">
+                {% include "partials/map.html" %}
+            </section>
+
+            <aside class="column column-right" aria-label="News">
+                {% include "partials/rss.html" %}
+            </aside>
+        </div>
     </main>
 </body>
 </html>

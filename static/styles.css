@@ -154,10 +154,18 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
     align-items: stretch;
 }
 
+.top-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--gap);
+    padding: 0 var(--gap) var(--gap);
+    align-items: start;
+}
+
 .column { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .stack { display: flex; flex-direction: column; gap: var(--gap); }
 
-.column-center { min-height: 70vh; }
+.column-center { min-height: 50vh; }
 .map-card { flex: 1; min-height: 360px; padding: 0; overflow: hidden; }
 .rss-card { flex: 1; }
 
@@ -292,7 +300,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 
 /* ---- Server statistics ---------------------------------------------------- */
 
-.stats-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+.stats-row { display: block; }
 .stats-row > div { display: contents; }
 .stats-card-wide { grid-column: span 2; }
 
@@ -330,7 +338,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .linode-neon .metric-label { color: var(--neon-pink); }
 .linode-neon .metric-value { text-shadow: 0 0 8px rgba(255, 255, 255, 0.35); }
 .linode-neon .metric-detail { color: #b9a4e8; }
-.linode-neon .overlay-chart { height: 48px; }
+.linode-neon .overlay-chart { height: 40px; }
 .linode-neon .sparkline-line { filter: drop-shadow(0 0 3px currentColor); }
 .linode-neon .sparkline-area { opacity: 0.16; }
 
@@ -398,12 +406,14 @@ a.rss-title:hover { color: var(--accent); }
 /* ---- Responsive ----------------------------------------------------------- */
 
 @media (max-width: 1280px) {
+    .top-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .layout { grid-template-columns: minmax(240px, 20rem) minmax(0, 1fr); }
     .column-right { grid-column: 1 / -1; flex-direction: row; }
     .column-right > .card { flex: 1; }
 }
 
 @media (max-width: 860px) {
+    .top-row { grid-template-columns: minmax(0, 1fr); }
     .layout { grid-template-columns: minmax(0, 1fr); }
     .column-right { flex-direction: column; }
     .stats-row { grid-template-columns: minmax(0, 1fr); }
