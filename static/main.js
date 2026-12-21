@@ -791,9 +791,11 @@ function summarize(values) {
  * @param {string} label Window label such as "1 hour".
  * @param {number} window_ms Window length in milliseconds.
  * @param {object} stats Linode `data` object.
+ * @param {{cpu: number, network: number}} [scale] Chart tops to share with
+ *     another view so overlaid charts line up. Defaults to this view's peaks.
  * @returns {object} One CPU and network view, `ok: false` without samples.
  */
-function build_linode_view(label, window_ms, stats) {
+function build_linode_view(label, window_ms, stats, scale = null) {
     // "Now" is taken from the newest sample, not the clock, so a slightly
     // delayed Linode feed still fills the chart.
     const since_ms = latest_timestamp(stats.cpu) - window_ms;
@@ -808,15 +810,19 @@ function build_linode_view(label, window_ms, stats) {
     // `...` spreads each list into separate arguments for Math.max. The extra
     // `1` stops the chart scale from becoming zero when traffic is idle.
     const network_peak = Math.max(...in_values, ...out_values, 1);
+    const cpu_scale = scale ? scale.cpu : Math.max(cpu.peak, 1);
+    const network_scale = scale ? scale.network : network_peak;
     return {
         label,
         ok: true,
-        cpu_points: build_chart_points(cpu_values, 0, Math.max(cpu.peak, 1)),
+        cpu_scale,
+        network_scale,
+        cpu_points: build_chart_points(cpu_values, 0, cpu_scale),
         cpu_latest: `${cpu.latest.toFixed(1)}%`,
         cpu_average: `${cpu.average.toFixed(1)}%`,
         cpu_peak: `${cpu.peak.toFixed(1)}%`,
-        in_points: build_chart_points(in_values, 0, network_peak),
-        out_points: build_chart_points(out_values, 0, network_peak),
+        in_points: build_chart_points(in_values, 0, network_scale),
+        out_points: build_chart_points(out_values, 0, network_scale),
         in_latest: format_rate(in_values[in_values.length - 1]),
         out_latest: format_rate(out_values[out_values.length - 1]),
         network_peak: format_rate(network_peak),
@@ -838,7 +844,14 @@ async function collect_linode(credentials) {
     }
     // `.map` runs a function on every item and collects the results: one
     // view per time window.
-    const views = LINODE_WINDOWS.map(({ label, window_ms }) => build_linode_view(label, window_ms, payload.data));
+    // The longest window is built first; its peaks set the chart scale for
+    // every window so the overlaid lines line up.
+    const longest = LINODE_WINDOWS.reduce((best, entry) => (entry.window_ms > best.window_ms ? entry : best));
+    const longest_view = build_linode_view(longest.label, longest.window_ms, payload.data);
+    const scale = longest_view.ok ? { cpu: longest_view.cpu_scale, network: longest_view.network_scale } : null;
+    const views = LINODE_WINDOWS.map(({ label, window_ms }) =>
+        window_ms === longest.window_ms ? longest_view : build_linode_view(label, window_ms, payload.data, scale),
+    );
     return { ok: true, error: "", views };
 }
 
@@ -1397,6 +1410,95 @@ function create_linode_card(view, section) {
 }
 
 /**
+ * Builds one chart that draws every time window on top of each other:
+ * the longest window as a dim filled backdrop, shorter ones as brighter lines.
+ *
+ * @param {Array<{points: string, tone: string}>} layers Back-to-front layers.
+ * @returns {SVGElement|null} The overlay chart, or null without points.
+ */
+function create_overlay_chart(layers) {
+    const drawable = layers.filter((layer) => layer.points);
+    if (drawable.length === 0) {
+        return null;
+    }
+    const svg = create_svg("svg", {
+        class: "sparkline overlay-chart",
+        viewBox: "0 0 120 32",
+        preserveAspectRatio: "none",
+        "aria-hidden": "true",
+        focusable: "false",
+    });
+    drawable.forEach((layer) => {
+        svg.append(
+            create_svg("polygon", {
+                class: `sparkline-area ${layer.tone}`,
+                points: `${layer.points} 120,32 0,32`,
+            }),
+            create_svg("polyline", { class: `sparkline-line ${layer.tone}`, points: layer.points }),
+        );
+    });
+    return svg;
+}
+
+/**
+ * Builds the single Linode card with all time windows overlaid.
+ * Longest window = pink/purple backdrop, shortest = cyan line on top.
+ *
+ * @param {object[]} views Time-window views from the collector.
+ * @param {object} section The Linode section.
+ * @returns {HTMLElement} One combined card.
+ */
+function create_linode_overlay_card(views, section) {
+    const card = create_parent("article", "card stats-card stats-card-wide linode-neon", [
+        create_card_header("Nextcloud · Linode", section),
+    ]);
+    // Views follow LINODE_WINDOWS order: [short, long]. Draw long first.
+    const good_views = views.filter((view) => view.ok);
+    if (good_views.length === 0) {
+        card.append(create_message("No data for this period."));
+        return card;
+    }
+    const short_view = good_views[0];
+    const long_view = good_views[good_views.length - 1];
+    const layer_tones = ["neon-long", "neon-short"];
+    const ordered = good_views.length > 1 ? [long_view, short_view] : [short_view];
+    const tone_for = (index) => (ordered.length > 1 ? layer_tones[index] : "neon-short");
+
+    const legend = create_parent(
+        "span",
+        "neon-key",
+        ordered.map((view, index) => create_element("span", `legend ${tone_for(index)}`, view.label)),
+    );
+    const network_value = create_parent("span", "metric-value", [
+        create_element("span", "legend neon-in", `↓ ${short_view.in_latest}`),
+        create_element("span", "legend neon-out", `↑ ${short_view.out_latest}`),
+    ]);
+    card.append(
+        legend,
+        create_parent("ul", "metric-list", [
+            create_parent("li", "metric", [
+                create_element("span", "metric-label", "CPU"),
+                create_element("span", "metric-value", short_view.cpu_latest),
+                create_overlay_chart(ordered.map((view, index) => ({ points: view.cpu_points, tone: tone_for(index) }))),
+                create_element("span", "metric-detail", `avg ${long_view.cpu_average} · peak ${long_view.cpu_peak}`),
+            ]),
+            create_parent("li", "metric", [
+                create_element("span", "metric-label", "Network"),
+                network_value,
+                create_overlay_chart(
+                    ordered.flatMap((view, index) => [
+                        { points: view.in_points, tone: index === ordered.length - 1 ? "neon-in" : "neon-in-dim" },
+                        { points: view.out_points, tone: index === ordered.length - 1 ? "neon-out" : "neon-out-dim" },
+                    ]),
+                ),
+                create_element("span", "metric-detail", `peak ${long_view.network_peak}`),
+            ]),
+        ]),
+    );
+    return card;
+}
+
+/**
  * Draws the server stats cards, or one error card if the data failed.
  *
  * @param {HTMLElement} container The Linode container.
@@ -1412,7 +1514,9 @@ function render_linode(container, section) {
         container.setAttribute("aria-busy", "false");
         return;
     }
-    container.replaceChildren(...section.views.map((view) => create_linode_card(view, section)));
+    // Old two-card layout kept for reference:
+    // container.replaceChildren(...section.views.map((view) => create_linode_card(view, section)));
+    container.replaceChildren(create_linode_overlay_card(section.views, section));
     container.setAttribute("aria-busy", "false");
 }
 
