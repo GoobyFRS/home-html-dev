@@ -315,7 +315,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
     --stone: #7d7d7d;
     --stone-dark: #4e4e4e;
     --gold: #f5d33a;
-    --redstone: #e0201c;
+    /* --redstone: #e0201c; (old task marker, replaced by diamond) */
+    --diamond: #4aedd9;
     --pixel-font: "Silkscreen", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     border: 3px solid #1e1e1e;
     border-radius: 0;
@@ -380,12 +381,14 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 }
 
 .blocky .calendar-day.has-task::after {
-    bottom: 10%;
-    width: 6px;
-    height: 6px;
+    bottom: 8%;
+    width: 9px;
+    height: 9px;
     border-radius: 0;
-    background: var(--redstone);
-    box-shadow: 0 0 4px var(--redstone);
+    /* Faceted gem: light top-left, deep bottom-right, clipped to a diamond. */
+    background: linear-gradient(135deg, #d8fffa 0 30%, var(--diamond) 30% 65%, #1a9e8f 65%);
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    filter: drop-shadow(0 0 3px var(--diamond));
 }
 
 .task { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 6px 0; }
