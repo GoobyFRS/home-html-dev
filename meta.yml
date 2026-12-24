@@ -48,10 +48,16 @@ map:
 
 # Header "Links" dropdown (top right). Each needs a title and an http(s) url.
 links:
+  - title: UptimeKuma
+    url: http://100.78.18.95:3001
   - title: FreshRSS
     url: http://100.78.18.95:3002
+  - title: Zoo Game
+    url: http://100.78.18.95:3003
   - title: PiAware Map
     url: http://192.168.0.47:8080
+  - title: GoobyDesk
+    url: https://support.mattfaulkner.net/media-request/
 
 # Tasks may be plain strings or {title, due: YYYY-MM-DD, done: true}.
 tasks:
