@@ -10,7 +10,7 @@
     {% if meta.favicon %}
     <link rel="icon" href="{{ meta.favicon }}">
     {% endif %}
-    <link rel="stylesheet" href="static/styles.css">
+    <link rel="stylesheet" href="static/styles.css?v={{ asset_versions.styles }}">
     {# Image URLs live here (not in styles.css) so they resolve relative to this page. Paths are validated by generate.py. #}
     <style>
         {% if meta.header_img %}
@@ -23,7 +23,7 @@
     {% block head_extra %}{% endblock %}
     <script type="application/json" id="dashboard-config">{{ client_config | tojson }}</script>
     {# A classic script works when the generated page is opened from disk. #}
-    <script src="static/main.js" defer></script>
+    <script src="static/main.js?v={{ asset_versions.script }}" defer></script>
 </head>
 <body>
     <a class="skip-link" href="#dashboard-main">Skip to main content</a>
@@ -69,10 +69,6 @@
                 {% include "partials/stocks.html" %}
             </aside>
 
-            <section class="column" aria-label="Lab status">
-                {% include "partials/lab_status.html" %}
-            </section>
-
             {# Map removed for now (PiAware iframe). To restore, add back:
             <section class="column column-center" aria-label="Map">
                 {% include "partials/map.html" %}
@@ -82,9 +78,14 @@
             {# News/RSS card replaced by Discord. To restore, swap the include back:
             {% include "partials/rss.html" %}
             #}
+            {# Second column, so it sits under the Linode card. #}
             <aside class="column column-right" aria-label="Discord">
                 {% include "partials/discord.html" %}
             </aside>
+
+            <section class="column" aria-label="Lab status">
+                {% include "partials/lab_status.html" %}
+            </section>
         </div>
     </main>
 </body>

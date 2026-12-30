@@ -17,7 +17,7 @@ python generate.py         # validates meta.yml, renders index.html, logs to lat
 
 - No test suite or linter configured.
 - Open generated `index.html` directly via `file://`; no server needed.
-- Regenerate after changing `meta.yml`, `.env`, templates, or `generate.py`. `static/` changes need no regeneration.
+- Regenerate after changing `meta.yml`, `.env`, templates, or `generate.py`. Also regenerate before deploying `main.js` or `styles.css` changes: their links carry a content hash (`?v=`) to defeat browser caching.
 - `deploy-homepage.sh` is author-specific (Linux, Caddy, hardcoded paths). Do not run locally.
 
 ## Architecture

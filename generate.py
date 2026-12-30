@@ -11,6 +11,7 @@ Linode directly. That file is therefore git-ignored, and this script refuses
 to embed keys while git tracks it.
 """
 
+import hashlib
 import os
 import re
 import subprocess
@@ -45,6 +46,7 @@ BASE_DIR = Path(__file__).resolve().parent
 META_FILE = BASE_DIR / "meta.yml"
 ENV_FILE = BASE_DIR / ".env"
 TEMPLATE_DIR = BASE_DIR / "templates"
+STATIC_DIR = BASE_DIR / "static"
 OUTPUT_FILE = BASE_DIR / "index.html"
 LOG_FILE = BASE_DIR / "latest.log"
 LOG_TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
@@ -622,6 +624,17 @@ def build_client_config(
     }
 
 
+def _asset_version(file_name: str) -> str:
+    """Return a short content hash of a static file.
+
+    It is added to the file's URL so browsers fetch the new file after a
+    deploy instead of pairing a new page with an old cached script.
+    """
+    # Ignore CRLF/LF differences between Windows and Linux checkouts.
+    content = (STATIC_DIR / file_name).read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(content).hexdigest()[:10]
+
+
 def _render_template(
     environment: Any,
     safe_template_name: str,
@@ -634,7 +647,14 @@ def _render_template(
 
     try:
         template = environment.get_template(safe_template_name)
-        return template.render(meta=metadata, client_config=client_config)
+        return template.render(
+            meta=metadata,
+            client_config=client_config,
+            asset_versions={
+                "styles": _asset_version("styles.css"),
+                "script": _asset_version("main.js"),
+            },
+        )
     except TemplateError as error:
         raise RuntimeError(f"Template rendering failed: {error}") from error
 

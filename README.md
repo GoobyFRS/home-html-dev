@@ -24,7 +24,7 @@ The site uses vanilla HTML, CSS, JavaScript, and a small Python 3 generator.
 Header, then rows of four equal columns:
 
 - First row: weather, Linode statistics, calendar, Tasks.
-- Second row: Markets, Lab Status, Discord, and one free column.
+- Second row: Markets, Discord, Lab Status, and one free column.
 
 ## How it works
 
@@ -124,7 +124,8 @@ python generate.py
 
 This validates configuration and creates `index.html`, overwriting it only
 when generated content changes. Regenerate after changing `meta.yml`, `.env`,
-a template, or generator code. Open the generated file directly in a browser.
+a template, generator code, or `static/main.js` and `static/styles.css` (their
+links carry a content hash so browsers do not use old cached copies). Open the generated file directly in a browser.
 
 Generation events and validation errors are written to `latest.log`.
 
