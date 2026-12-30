@@ -1,7 +1,6 @@
-{# Dots are filled in by static/main.js from lab-status.json (see lab_status.py). #}
-<div id="lab-status" aria-busy="true">
-    <section class="card" aria-labelledby="lab-status-title">
-        <header class="card-header"><h2 class="card-title" id="lab-status-title">Lab Status</h2></header>
-        <p class="muted">Loading…</p>
-    </section>
+{# Strip inside the header image. Dots are filled in by static/main.js from
+   lab-status.json (see lab_status.py). #}
+<div class="hero-lab" id="lab-status" role="region" aria-label="Lab Status" aria-busy="true">
+    <h2 class="card-title">Lab Status</h2>
+    <p class="muted">Loading…</p>
 </div>

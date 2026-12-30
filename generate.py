@@ -64,7 +64,6 @@ ZIP_PATTERN = re.compile(r"^\d{5}$")
 NUMERIC_ID_PATTERN = re.compile(r"^\d{1,20}$")
 # A leading letter or digit keeps a name from being read as a systemctl option.
 UNIT_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9@._-]{0,120}\.service$")
-LONGVIEW_KEY_PATTERN = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 # FreshRSS authentication tokens are plain alphanumeric strings.
 FRESHRSS_TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
 DEFAULT_TITLE = "Home"
@@ -557,16 +556,6 @@ def _is_tracked_by_git(file_path: Path) -> bool:
     return result.returncode == 0
 
 
-def _longview_key_or_empty(value: str) -> str:
-    """Return ``value`` if it looks like a Longview client key, else "" (with a warning)."""
-    if not value:
-        return ""
-    if LONGVIEW_KEY_PATTERN.match(value):
-        return value
-    write_log("LONGVIEW_API_KEY has unexpected characters; ignoring it.", level="WARNING")
-    return ""
-
-
 def _freshrss_token_or_empty(value: str) -> str:
     """Return ``value`` if it looks like a FreshRSS token, else "" (with a warning)."""
     if not value:
@@ -608,7 +597,6 @@ def build_client_config(
         "linode_id": _numeric_or_empty(
             environment.get("LINODE_COMPUTE_ID", ""), "LINODE_COMPUTE_ID"
         ),
-        "longview_key": _longview_key_or_empty(environment.get("LONGVIEW_API_KEY", "")),
         "freshrss_token": _freshrss_token_or_empty(environment.get("FRESHRSS_API_KEY", "")),
     }
     return {

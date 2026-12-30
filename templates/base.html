@@ -44,17 +44,24 @@
                 <h1 class="visually-hidden">{{ meta.title }}</h1>
                 {% include "partials/links.html" %}
                 {% block hero_greeting %}{% endblock %}
+                {% include "partials/lab_status.html" %}
             </div>
         </div>
     </header>
 
     <main id="dashboard-main" tabindex="-1">
+        {# One row of four columns, stacked so a 1080p screen needs no scrolling. #}
         <div class="top-row">
-            <section class="column" aria-label="Weather">
+            <section class="column" aria-label="Weather and markets">
                 {% include "partials/weather.html" %}
+                {% include "partials/stocks.html" %}
             </section>
-            <section class="column" aria-label="Server statistics">
+            <section class="column" aria-label="Server statistics and Discord">
                 {% include "partials/system_stats.html" %}
+                {% include "partials/discord.html" %}
+                {# News/RSS card replaced by Discord. To restore, swap the include back:
+                {% include "partials/rss.html" %}
+                #}
             </section>
             <section class="column" aria-label="Calendar">
                 {% include "partials/calendar.html" %}
@@ -62,30 +69,11 @@
             <section class="column" aria-label="Tasks">
                 {% include "partials/tasks.html" %}
             </section>
-        </div>
-
-        <div class="layout">
-            <aside class="column column-left" aria-label="Markets">
-                {% include "partials/stocks.html" %}
-            </aside>
-
             {# Map removed for now (PiAware iframe). To restore, add back:
             <section class="column column-center" aria-label="Map">
                 {% include "partials/map.html" %}
             </section>
             #}
-
-            {# News/RSS card replaced by Discord. To restore, swap the include back:
-            {% include "partials/rss.html" %}
-            #}
-            {# Second column, so it sits under the Linode card. #}
-            <aside class="column column-right" aria-label="Discord">
-                {% include "partials/discord.html" %}
-            </aside>
-
-            <section class="column" aria-label="Lab status">
-                {% include "partials/lab_status.html" %}
-            </section>
         </div>
     </main>
 </body>

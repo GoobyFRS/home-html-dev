@@ -21,10 +21,13 @@ The site uses vanilla HTML, CSS, JavaScript, and a small Python 3 generator.
 
 ### Layout
 
-Header, then rows of four equal columns:
+Sized to fit a 1080p screen without scrolling. Lab Status sits inside the
+header image, above four equal columns:
 
-- First row: weather, Linode statistics, calendar, Tasks.
-- Second row: Markets, Discord, Lab Status, and one free column.
+1. Weather, then Markets.
+2. Linode statistics, then Discord.
+3. Calendar, with free space below it.
+4. Tasks.
 
 ## How it works
 
