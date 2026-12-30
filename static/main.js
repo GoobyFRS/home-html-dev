@@ -84,6 +84,8 @@ const LINODE_URL = "https://api.linode.com/v4/linode/instances/";
 const LONGVIEW_URL = "https://longview.linode.com/fetch";
 const LONGVIEW_MEMORY_KEYS = ["Memory.real.used", "Memory.real.free", "Memory.real.buffers", "Memory.real.cache"];
 // ipify returns {"ip": "..."}; CORS-enabled and keyless.
+// Written on the server by lab_status.py; relative to this page.
+const LAB_STATUS_FILE = "lab-status.json";
 const PUBLIC_IP_URL = "https://api.ipify.org?format=json";
 // Loose IPv4/IPv6 character check; ipify is trusted, this just guards rendering.
 const IP_PATTERN = /^[0-9a-fA-F:.]{3,45}$/;
@@ -999,6 +1001,35 @@ async function collect_public_ip() {
 }
 
 /**
+ * Read the service states that lab_status.py writes on the server.
+ *
+ * A failed read still returns every service, with no state, so the card
+ * turns grey instead of keeping old (possibly wrong) green dots.
+ *
+ * @param {{title: string, unit: string}[]} services Services from meta.yml.
+ * @returns {Promise<object>} A section with `checked_at` and `services`.
+ */
+async function collect_lab_status(services) {
+    let payload = null;
+    try {
+        payload = await fetch_json(new URL(LAB_STATUS_FILE, document.baseURI).href);
+    } catch (error) {
+        console.warn(`lab_status: ${error.message}`);
+    }
+    return {
+        ok: true,
+        complete: payload !== null,
+        error: "",
+        checked_at: as_number(payload?.checked_at) ?? 0,
+        services: services.map(({ title, unit }) => ({
+            title,
+            status: payload?.services?.[unit]?.status ?? "grey",
+            detail: payload?.services?.[unit]?.detail ?? "no data",
+        })),
+    };
+}
+
+/**
  * List every feed to read: the FreshRSS output (with its token added, if
  * one is set) followed by any extra public feeds from meta.yml.
  *
@@ -1065,6 +1096,12 @@ function build_section_definitions(config) {
             signature: "ipify",
             ttl_minutes: refresh.public_ip,
             collect: collect_public_ip,
+        },
+        {
+            name: "lab_status",
+            signature: config.lab_services,
+            ttl_minutes: refresh.lab_status,
+            collect: () => collect_lab_status(config.lab_services),
         },
         // {
         //     name: "rss",
@@ -1198,6 +1235,10 @@ namespace.collectors = {
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const LINK_REL = "noopener noreferrer";
+const STATUS_COLORS = new Set(["green", "yellow", "red", "grey"]);
+// The server rewrites its status every minute; older than this means the
+// check itself has stopped, so the dots can no longer be trusted.
+const LAB_STATUS_MAX_AGE_MS = 5 * 60 * 1000;
 
 /**
  * Create an HTML element.
@@ -1680,9 +1721,42 @@ function render_public_ip(container, section) {
     container.classList.toggle("is-stale", Boolean(section.stale));
 }
 
+/**
+ * Draws the Lab Status card: one colored dot per service.
+ *
+ * @param {HTMLElement} container The lab status container.
+ * @param {object} section The lab status section.
+ */
+function render_lab_status(container, section) {
+    const card = create_parent("section", "card", [
+        create_card_header("Lab Status", null, "lab-status-title"),
+    ]);
+    card.setAttribute("aria-labelledby", "lab-status-title");
+    if (section.services.length === 0) {
+        card.append(create_message("Add services under lab_status in meta.yml."));
+        container.replaceChildren(card);
+        return;
+    }
+
+    const is_current = Date.now() - section.checked_at < LAB_STATUS_MAX_AGE_MS;
+    const rows = section.services.map((service) => {
+        const color = is_current && STATUS_COLORS.has(service.status) ? service.status : "grey";
+        const dot = create_element("span", `status-dot status-${color}`);
+        dot.setAttribute("aria-hidden", "true");
+        return create_parent("li", "lab-service", [
+            dot,
+            create_element("span", "lab-name", service.title),
+            create_element("span", "lab-detail", is_current ? service.detail : "no data"),
+        ]);
+    });
+    card.append(create_parent("ul", "lab-list", rows));
+    container.replaceChildren(card);
+}
+
 namespace.render = {
     RENDERERS: {
         public_ip: render_public_ip,
+        lab_status: render_lab_status,
         weather: render_weather,
         stocks: render_stocks,
         rss: render_rss,
@@ -2034,6 +2108,7 @@ const CONTAINER_IDS = {
     linode: "linode",
     rss: "rss",
     public_ip: "public-ip",
+    lab_status: "lab-status",
 };
 
 /**

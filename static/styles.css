@@ -199,7 +199,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 
 .layout {
     display: grid;
-    grid-template-columns: minmax(240px, 20rem) minmax(0, 1fr); /* map column removed; was: ... minmax(260px, 23rem) */
+    /* Same four columns as .top-row. Was: minmax(240px, 20rem) minmax(0, 1fr); */
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--gap);
     padding: 0 var(--gap) var(--gap);
     align-items: stretch;
@@ -760,6 +761,28 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .stock-last { display: block; font-weight: 600; }
 .stock-change { font-size: 0.8rem; }
 
+/* ---- Lab status ----------------------------------------------------------- */
+
+.lab-service { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.lab-service + .lab-service { border-top: 1px solid var(--border); }
+.lab-name { font-weight: 600; }
+.lab-detail { margin-left: auto; color: var(--muted); font-size: 0.8rem; }
+
+/* Literal colors: the theme's --down is pink, and these must read as red etc. */
+.status-dot {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 8px currentColor;
+    forced-color-adjust: none;
+}
+.status-green { color: #2ee66b; }
+.status-yellow { color: #ffd21f; }
+.status-red { color: #ff3b3b; }
+.status-grey { color: #8b949e; box-shadow: none; }
+
 /* ---- RSS ------------------------------------------------------------------ */
 
 .rss-item { padding: 9px 0; }
@@ -781,9 +804,11 @@ a.rss-title:hover { color: var(--accent); }
 
 @media (max-width: 1280px) {
     .top-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .layout { grid-template-columns: minmax(240px, 20rem) minmax(0, 1fr); }
+    .layout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* Discord now stays in a single column:
     .column-right { grid-column: 1 / -1; flex-direction: row; }
     .column-right > .card { flex: 1; }
+    */
 }
 
 @media (max-width: 860px) {

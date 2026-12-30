@@ -15,14 +15,16 @@ The site uses vanilla HTML, CSS, JavaScript, and a small Python 3 generator.
 - Market quotes and percentage changes for configured ticker symbols.
 - Nextcloud/Linode CPU and network charts for 1-hour and 12-hour windows.
 - Embedded map iframe.
+- Lab Status dots for systemd services on the server hosting the page.
 - Discord server widget (replaces the News/FreshRSS card, kept commented out).
 - Responsive dark dashboard with frosted-glass cards and themed background images.
 
 ### Layout
 
-- Left sidebar: weather, calendar, then Markets.
-- Center column: Linode statistics, then the map.
-- Right sidebar: Tasks, then News.
+Header, then rows of four equal columns:
+
+- First row: weather, Linode statistics, calendar, Tasks.
+- Second row: Markets, Lab Status, Discord, and one free column.
 
 ## How it works
 
@@ -101,6 +103,8 @@ Edit [`meta.yml`](meta.yml) to control:
 - `fin_stock` ticker symbols as a list or mapping
 - `map.title` and `map.url`
 - `tasks` as strings or mappings with `title`, `due`, and `done`
+- `lab_status`: services for the Lab Status dots, each with a `title` and a
+  systemd `unit` such as `discordbot.service` on the server hosting the page
 - `discord.server_id`: numeric server ID for the Discord widget
 - `links`: header dropdown entries, each with `title` and an http(s) `url`
 - `rss.freshrss_url` (FreshRSS RSS output, without `token=`), optional
@@ -158,6 +162,8 @@ tree. Third-party iframe content is outside direct control of this project.
 
 ```text
 generate.py                 Static site entry point and validation
+lab_status.py               Server-side job: writes service states as JSON
+systemd/                    Timer and service that run lab_status.py each minute
 meta.yml                    Site content and source configuration
 example_env                 Supported environment-variable template
 requirements.txt            Pinned Python dependencies

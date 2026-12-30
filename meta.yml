@@ -14,6 +14,7 @@ refresh_minutes:
   rss: 30
   linode: 30
   public_ip: 480
+  lab_status: 1
 
 # Quote ZIP codes that start with 0.
 weather:
@@ -26,7 +27,16 @@ fin_stock:
   ticker2: tmus
   ticker3: aapl
 
-# Discord server widget (right column). Enable it in Server Settings > Widget,
+# Lab Status dots. unit is the systemd service name on the server that hosts
+# this page (see lab_status.py). Green = running, yellow = starting/restarting,
+# red = failed/stopped, grey = disabled, not found, or no recent data.
+lab_status:
+  - title: DiscordBot
+    unit: discordbot.service
+  - title: UPS Monitor
+    unit: nut-monitor.service
+
+# Discord server widget (one column). Enable it in Server Settings > Widget,
 # then copy the Server ID shown there. Quote it so YAML keeps it as text.
 discord:
   server_id: "917544192559956019"

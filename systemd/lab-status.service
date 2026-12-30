@@ -1,0 +1,12 @@
+# Installed by deploy-homepage.sh. Runs once per lab-status.timer tick.
+[Unit]
+Description=Write service status for the home dashboard
+
+[Service]
+Type=oneshot
+User=matt
+RuntimeDirectory=lab-status
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/bin/python3 /home/matt/GitHub/home-html-dev/lab_status.py /run/lab-status/status.json
+# Keep the once-a-minute start/finish messages out of the journal.
+LogLevelMax=notice

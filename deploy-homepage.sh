@@ -21,6 +21,9 @@ readonly STATIC_DIR="${REPO_DIR}/static"
 readonly WEB_ROOT="/var/www/home-dev-goobyfrs-net"
 readonly CADDY_DIR="/etc/caddy"
 readonly CADDY_CONFIG="${CADDY_DIR}/Caddyfile"
+readonly UNIT_SOURCE_DIR="${REPO_DIR}/systemd"
+readonly UNIT_DIR="/etc/systemd/system"
+readonly LAB_STATUS_FILE="/run/lab-status/status.json"
 readonly WEB_OWNER="caddy:caddy"
 readonly SCRIPT_NAME="$(basename -- "$0")"
 readonly LOG_TIMESTAMP_FORMAT="+%Y-%m-%d %H:%M:%S"
@@ -103,6 +106,7 @@ preflight_checks() {
     assert_command_exists sudo
     assert_command_exists caddy
     assert_command_exists python3
+    assert_command_exists systemctl
 
     log_info "event=preflight_passed"
 }
@@ -155,6 +159,18 @@ fix_ownership() {
     log_info "event=ownership_update_passed owner=${WEB_OWNER}"
 }
 
+install_lab_status() {
+    log_info "event=lab_status_install_started unit_dir=${UNIT_DIR}"
+    sudo install -m 0644 "${UNIT_SOURCE_DIR}/lab-status.service" "${UNIT_DIR}/lab-status.service"
+    sudo install -m 0644 "${UNIT_SOURCE_DIR}/lab-status.timer" "${UNIT_DIR}/lab-status.timer"
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now lab-status.timer
+    sudo systemctl start lab-status.service
+    # Caddy follows the link, so no Caddyfile change is needed.
+    sudo ln -sfn "$LAB_STATUS_FILE" "${WEB_ROOT}/lab-status.json"
+    log_info "event=lab_status_install_passed status_file=${LAB_STATUS_FILE}"
+}
+
 reload_caddy() {
     log_info "event=caddy_validation_started config=${CADDY_CONFIG}"
     sudo caddy validate --config "$CADDY_CONFIG"
@@ -181,6 +197,7 @@ main() {
     validate_site
     deploy_site
     fix_ownership
+    install_lab_status
     reload_caddy
     log_info "event=deployment_passed web_root=${WEB_ROOT}"
     return 0

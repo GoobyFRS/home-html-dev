@@ -60,6 +60,8 @@ ASSET_PATH_PATTERN = re.compile(r"^/?[A-Za-z0-9._/-]+$")
 SYMBOL_PATTERN = re.compile(r"^[A-Z0-9.^=-]{1,12}$")
 ZIP_PATTERN = re.compile(r"^\d{5}$")
 NUMERIC_ID_PATTERN = re.compile(r"^\d{1,20}$")
+# A leading letter or digit keeps a name from being read as a systemctl option.
+UNIT_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9@._-]{0,120}\.service$")
 LONGVIEW_KEY_PATTERN = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 # FreshRSS authentication tokens are plain alphanumeric strings.
 FRESHRSS_TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
@@ -72,6 +74,7 @@ DEFAULT_REFRESH_MINUTES: dict[str, int] = {
     "rss": 30,
     "linode": 15,
     "public_ip": 480,
+    "lab_status": 1,
 }
 MAX_REFRESH_MINUTES = 1440
 DEFAULT_RSS_ITEMS = 8
@@ -81,6 +84,7 @@ MAX_STOCK_SYMBOLS = 12
 MAX_RSS_FEEDS = 10
 MAX_TASKS = 30
 MAX_LINKS = 30
+MAX_LAB_SERVICES = 20
 # MAX_SERVICES = 100  # Unused: the old "services" schema was replaced.
 
 
@@ -297,6 +301,32 @@ def _validate_links(metadata: dict[str, Any]) -> list[dict[str, str]]:
     return links
 
 
+def _validate_lab_services(metadata: dict[str, Any]) -> list[dict[str, str]]:
+    """Return Lab Status services as ``{"title", "unit"}`` mappings.
+
+    Raises:
+        ValueError: If ``lab_status`` is not a list of titled systemd services.
+    """
+    raw_services = metadata.get("lab_status") or []
+    if not isinstance(raw_services, list) or len(raw_services) > MAX_LAB_SERVICES:
+        raise ValueError(
+            f"meta.yml field 'lab_status' must be a list of at most {MAX_LAB_SERVICES}"
+        )
+
+    services = []
+    for raw_service in raw_services:
+        if not isinstance(raw_service, dict):
+            raise ValueError("Each lab_status entry needs a title and a unit")
+        title = raw_service.get("title")
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError("Each lab_status entry needs a non-empty title")
+        unit = str(raw_service.get("unit") or "").strip()
+        if not UNIT_PATTERN.match(unit):
+            raise ValueError(f"lab_status '{title.strip()}' unit must look like name.service")
+        services.append({"title": title.strip(), "unit": unit})
+    return services
+
+
 def _validate_tasks(metadata: dict[str, Any]) -> list[dict[str, Any]]:
     """Return normalized tasks with display values and completion state.
 
@@ -384,6 +414,7 @@ def _validate_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
     normalized_metadata["refresh_minutes"] = _validate_refresh_minutes(metadata)
     normalized_metadata["tasks"] = _validate_tasks(metadata)
     normalized_metadata["links"] = _validate_links(metadata)
+    normalized_metadata["lab_services"] = _validate_lab_services(metadata)
     normalized_metadata["discord_server_id"] = _validate_discord(metadata)
 
     map_config = _optional_mapping(metadata, "map")
@@ -581,6 +612,7 @@ def build_client_config(
     return {
         "weather_zips": metadata["weather_zips"],
         "stock_symbols": metadata["stock_symbols"],
+        "lab_services": metadata["lab_services"],
         "refresh_minutes": metadata["refresh_minutes"],
         "freshrss_url": metadata["freshrss_url"],
         "rss_feeds": metadata["rss_feeds"],
