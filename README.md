@@ -15,7 +15,8 @@ The site uses vanilla HTML, CSS, JavaScript, and a small Python 3 generator.
 - Market quotes and percentage changes for configured ticker symbols.
 - Nextcloud/Linode CPU and network charts for 1-hour and 12-hour windows.
 - Embedded map iframe.
-- Lab Status dots for systemd services on the server hosting the page.
+- Lab Status dots for systemd services on the server hosting the page and for
+  a dump1090 (PiAware) receiver.
 - Discord server widget (replaces the News/FreshRSS card, kept commented out).
 - Responsive dark dashboard with frosted-glass cards and themed background images.
 
@@ -106,8 +107,9 @@ Edit [`meta.yml`](meta.yml) to control:
 - `fin_stock` ticker symbols as a list or mapping
 - `map.title` and `map.url`
 - `tasks` as strings or mappings with `title`, `due`, and `done`
-- `lab_status`: services for the Lab Status dots, each with a `title` and a
-  systemd `unit` such as `discordbot.service` on the server hosting the page
+- `lab_status`: services for the Lab Status dots, each with a `title` and
+  either a systemd `unit` such as `discordbot.service` on the server hosting
+  the page, or `dump1090` with the URL of a dump1090 `aircraft.json`
 - `discord.server_id`: numeric server ID for the Discord widget
 - `links`: header dropdown entries, each with `title` and an http(s) `url`
 - `rss.freshrss_url` (FreshRSS RSS output, without `token=`), optional

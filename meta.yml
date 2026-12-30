@@ -27,14 +27,20 @@ fin_stock:
   ticker2: tmus
   ticker3: aapl
 
-# Lab Status dots. unit is the systemd service name on the server that hosts
-# this page (see lab_status.py). Green = running, yellow = starting/restarting,
-# red = failed/stopped, grey = disabled, not found, or no recent data.
+# Lab Status dots, checked by the server that hosts this page (lab_status.py).
+# Each entry has a title and one of:
+#   unit: a systemd service on that server. Green = running, yellow = starting/
+#     restarting, red = failed/stopped, grey = disabled or not found.
+#   dump1090: URL of a dump1090 aircraft.json. Green = receiving, yellow = no
+#     aircraft, red = stalled, stopped or unreachable.
+# Any dot is grey when there is no recent data.
 lab_status:
   - title: DiscordBot
     unit: discordbot.service
   - title: UPS Monitor
     unit: nut-monitor.service
+  - title: dump1090
+    dump1090: http://100.116.195.21:8080/data/aircraft.json
 
 # Discord server widget (one column). Enable it in Server Settings > Widget,
 # then copy the Server ID shown there. Quote it so YAML keeps it as text.

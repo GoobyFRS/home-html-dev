@@ -957,7 +957,7 @@ async function collect_public_ip() {
  * A failed read still returns every service, with no state, so the card
  * turns grey instead of keeping old (possibly wrong) green dots.
  *
- * @param {{title: string, unit: string}[]} services Services from meta.yml.
+ * @param {{title: string, target: string}[]} services Services from meta.yml.
  * @returns {Promise<object>} A section with `checked_at` and `services`.
  */
 async function collect_lab_status(services) {
@@ -972,10 +972,10 @@ async function collect_lab_status(services) {
         complete: payload !== null,
         error: "",
         checked_at: as_number(payload?.checked_at) ?? 0,
-        services: services.map(({ title, unit }) => ({
+        services: services.map(({ title, target }) => ({
             title,
-            status: payload?.services?.[unit]?.status ?? "grey",
-            detail: payload?.services?.[unit]?.detail ?? "no data",
+            status: payload?.services?.[target]?.status ?? "grey",
+            detail: payload?.services?.[target]?.detail ?? "no data",
         })),
     };
 }

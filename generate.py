@@ -303,10 +303,13 @@ def _validate_links(metadata: dict[str, Any]) -> list[dict[str, str]]:
 
 
 def _validate_lab_services(metadata: dict[str, Any]) -> list[dict[str, str]]:
-    """Return Lab Status services as ``{"title", "unit"}`` mappings.
+    """Return Lab Status services as ``{"title", "kind", "target"}`` mappings.
+
+    ``kind`` is ``unit`` (``target`` is a local systemd service) or
+    ``dump1090`` (``target`` is the URL of its ``aircraft.json``).
 
     Raises:
-        ValueError: If ``lab_status`` is not a list of titled systemd services.
+        ValueError: If ``lab_status`` is not a list of titled services.
     """
     raw_services = metadata.get("lab_status") or []
     if not isinstance(raw_services, list) or len(raw_services) > MAX_LAB_SERVICES:
@@ -317,14 +320,22 @@ def _validate_lab_services(metadata: dict[str, Any]) -> list[dict[str, str]]:
     services = []
     for raw_service in raw_services:
         if not isinstance(raw_service, dict):
-            raise ValueError("Each lab_status entry needs a title and a unit")
+            raise ValueError("Each lab_status entry needs a title and a unit or dump1090")
         title = raw_service.get("title")
         if not isinstance(title, str) or not title.strip():
             raise ValueError("Each lab_status entry needs a non-empty title")
+        if ("unit" in raw_service) == ("dump1090" in raw_service):
+            raise ValueError(f"lab_status '{title.strip()}' needs either unit or dump1090")
+        if "dump1090" in raw_service:
+            url = _validate_http_url(
+                raw_service["dump1090"], f"lab_status '{title.strip()}' dump1090"
+            )
+            services.append({"title": title.strip(), "kind": "dump1090", "target": url})
+            continue
         unit = str(raw_service.get("unit") or "").strip()
         if not UNIT_PATTERN.match(unit):
             raise ValueError(f"lab_status '{title.strip()}' unit must look like name.service")
-        services.append({"title": title.strip(), "unit": unit})
+        services.append({"title": title.strip(), "kind": "unit", "target": unit})
     return services
 
 

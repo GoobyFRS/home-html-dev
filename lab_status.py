@@ -1,23 +1,31 @@
 #!/usr/bin/env python3
 
-"""Write the state of local systemd services as JSON for the Lab Status card.
+"""Write the state of home lab services as JSON for the Lab Status strip.
 
 A browser cannot ask systemd anything, so ``systemd/lab-status.timer`` runs
 this on the server once a minute. Services come from ``lab_status`` in
-``meta.yml``. Reading service state needs no special privileges.
+``meta.yml``: local systemd units, or a dump1090 on another machine. Reading
+service state needs no special privileges.
 
 Usage: python3 lab_status.py OUTPUT_FILE
 """
 
+import http.client
 import json
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from generate import load_metadata
 
 SYSTEMCTL_TIMEOUT_SECONDS = 10
+HTTP_TIMEOUT_SECONDS = 8
+MAX_RESPONSE_BYTES = 2_000_000
+# dump1090 rewrites aircraft.json about once a second while it is running.
+DUMP1090_MAX_AGE_SECONDS = 60
 UNIT_PROPERTIES = "LoadState,ActiveState,SubState,UnitFileState"
 
 
@@ -86,6 +94,48 @@ def read_units(units: list[str]) -> dict[str, dict[str, str]]:
     return states
 
 
+def classify_aircraft(payload: dict, now_seconds: float) -> dict[str, str]:
+    """Convert dump1090's ``aircraft.json`` into a dot color and a short label.
+
+    The web server keeps serving the last file after dump1090 dies, so the
+    age of the file's own timestamp is what shows whether it is running.
+
+    Args:
+        payload: Decoded ``aircraft.json``.
+        now_seconds: Current time in seconds since the epoch.
+
+    Returns:
+        A mapping with ``status`` and ``detail``, as in ``classify_unit``.
+    """
+    if now_seconds - float(payload["now"]) > DUMP1090_MAX_AGE_SECONDS:
+        return {"status": "red", "detail": "stalled"}
+    aircraft_count = len(payload["aircraft"])
+    if aircraft_count == 0:
+        # Running but hearing nothing: possibly the antenna or receiver.
+        return {"status": "yellow", "detail": "no aircraft"}
+    return {"status": "green", "detail": f"{aircraft_count} aircraft"}
+
+
+def read_dump1090(url: str) -> dict[str, str]:
+    """Return the classified state of a dump1090 instance; never raises for one.
+
+    Args:
+        url: Validated URL of its ``aircraft.json``.
+    """
+    try:
+        with urllib.request.urlopen(url, timeout=HTTP_TIMEOUT_SECONDS) as response:
+            payload = json.loads(response.read(MAX_RESPONSE_BYTES))
+        return classify_aircraft(payload, time.time())
+    except urllib.error.HTTPError as error:
+        # The machine answers but dump1090's data is missing.
+        detail = "stopped" if error.code == 404 else f"HTTP {error.code}"
+        return {"status": "red", "detail": detail}
+    except (OSError, http.client.HTTPException):
+        return {"status": "red", "detail": "unreachable"}
+    except (KeyError, TypeError, ValueError):
+        return {"status": "grey", "detail": "bad data"}
+
+
 def main() -> int:
     """Write the status file named on the command line.
 
@@ -98,8 +148,12 @@ def main() -> int:
 
     output_path = Path(sys.argv[1])
     try:
-        units = [service["unit"] for service in load_metadata()["lab_services"]]
-        payload = {"checked_at": int(time.time() * 1000), "services": read_units(units)}
+        services = load_metadata()["lab_services"]
+        states = read_units([item["target"] for item in services if item["kind"] == "unit"])
+        for service in services:
+            if service["kind"] == "dump1090":
+                states[service["target"]] = read_dump1090(service["target"])
+        payload = {"checked_at": int(time.time() * 1000), "services": states}
         # Replace in one step so the page never reads a half-written file.
         temporary_path = output_path.with_name(f".{output_path.name}.tmp")
         temporary_path.write_text(json.dumps(payload), encoding="utf-8")
