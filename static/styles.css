@@ -160,7 +160,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 }
 .hero-ip { margin-top: 8px; font-size: 1rem; font-weight: 600; color: rgba(230, 237, 243, 0.85); font-variant-numeric: tabular-nums; }
 
-.hero-links { position: relative; display: inline-block; text-align: left; }
+/* z-index keeps the open menu above the Lab Status strip. */
+.hero-links { position: relative; z-index: 1; display: inline-block; text-align: left; }
 
 .hero-links-toggle {
     padding: 6px 14px;
