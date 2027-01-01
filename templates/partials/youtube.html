@@ -1,0 +1,6 @@
+{# Header pill with the YouTube subscriber count. Filled in by static/main.js;
+   hidden until there is a count (needs YOUTUBE_API_KEY in .env). #}
+{% if meta.youtube_channel_id %}
+<a class="hero-youtube" id="youtube" hidden target="_blank" rel="noopener noreferrer"
+   href="https://www.youtube.com/channel/{{ meta.youtube_channel_id }}"></a>
+{% endif %}

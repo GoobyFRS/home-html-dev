@@ -17,6 +17,7 @@ refresh_minutes:
   lab_status: 1
   space_weather: 15
   sun: 15
+  youtube: 1440
 
 # Quote ZIP codes that start with 0.
 weather:
@@ -49,6 +50,10 @@ lab_status:
 # then copy the Server ID shown there. Quote it so YAML keeps it as text.
 discord:
   server_id: "917544192559956019"
+
+# Subscriber count in the header (GoobyFRS). Needs YOUTUBE_API_KEY in .env.
+youtube:
+  channel_id: UC3WtSvJfy2BYydZuRux1rjQ
 
 # News card is replaced by Discord; kept for reference.
 # freshrss_url is the FreshRSS RSS output WITHOUT token=; the

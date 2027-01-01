@@ -42,7 +42,10 @@
             </div>
             <div class="hero-side">
                 <h1 class="visually-hidden">{{ meta.title }}</h1>
-                {% include "partials/links.html" %}
+                <div class="hero-tools">
+                    {% include "partials/youtube.html" %}
+                    {% include "partials/links.html" %}
+                </div>
                 {% block hero_greeting %}{% endblock %}
                 {% include "partials/lab_status.html" %}
             </div>

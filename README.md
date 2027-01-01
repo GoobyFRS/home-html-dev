@@ -19,6 +19,7 @@ The site uses vanilla HTML, CSS, JavaScript, and a small Python 3 generator.
   a dump1090 (PiAware) receiver.
 - NOAA space weather scales (R/S/G): current, past 24 hours, and forecast.
 - Latest NOAA GOES image of the sun.
+- YouTube subscriber count in the header, refreshed once a day.
 - Discord server widget (replaces the News/FreshRSS card, kept commented out).
 - Responsive dark dashboard with frosted-glass cards and themed background images.
 
@@ -58,6 +59,7 @@ opening the page through `file://`.
 | Server statistics | Linode instance stats API | Read-only token and instance ID |
 | Space Weather | NOAA SWPC `noaa-scales.json` | None |
 | Sun | NOAA GOES SUVI 195 Å image (SWPC) | None |
+| Subscriber count | YouTube Data API v3 | API key (pill stays hidden without one) |
 | Discord | Official Discord server widget iframe | None (enable widget in server settings) |
 | News (inactive) | FreshRSS RSS output, optional RSS/Atom feeds | FreshRSS authentication token |
 | Map | URL configured in `meta.yml` | Depends on embedded service |
@@ -98,6 +100,7 @@ Fill in only the settings you use:
 LINODE_RO_API=read_only_token
 LINODE_COMPUTE_ID=numeric_instance_id
 FRESHRSS_API_KEY=freshrss_authentication_token
+YOUTUBE_API_KEY=youtube_data_api_key
 ```
 
 ## Configuration
@@ -115,6 +118,7 @@ Edit [`meta.yml`](meta.yml) to control:
   either a systemd `unit` such as `nut-monitor.service` on the server hosting
   the page, or `dump1090` with the URL of a dump1090 `aircraft.json`
 - `discord.server_id`: numeric server ID for the Discord widget
+- `youtube.channel_id`: channel for the header subscriber count
 - `links`: header dropdown entries, each with `title` and an http(s) `url`
 - `rss.freshrss_url` (FreshRSS RSS output, without `token=`), optional
   `rss.feeds`, and `rss.max_items`. The token is read from `FRESHRSS_API_KEY`

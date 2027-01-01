@@ -11,7 +11,7 @@ Personal home dashboard. Not for public use and not a polished project. Served a
 ```sh
 python -m venv venv && source venv/bin/activate
 python -m pip install -r requirements.txt
-cp example_env .env        # LINODE_RO_API, LINODE_COMPUTE_ID, FRESHRSS_API_KEY (optional)
+cp example_env .env        # LINODE_RO_API, LINODE_COMPUTE_ID, FRESHRSS_API_KEY, YOUTUBE_API_KEY (both optional)
 python generate.py         # validates meta.yml, renders index.html, logs to latest.log
 ```
 
@@ -32,6 +32,7 @@ Static site generator plus a client-side dashboard.
 - Lab Status: `lab_status.py` runs on the server every minute (`systemd/lab-status.timer`, installed by `deploy-homepage.sh`) and writes `/run/lab-status/status.json`, symlinked into the web root as `lab-status.json`. Services are listed under `lab_status` in `meta.yml`: a local systemd `unit`, or a `dump1090` `aircraft.json` URL (judged by the age of its `now` timestamp). Missing or old (over 5 minutes) data shows grey, so dots are always grey via `file://`.
 - Layout: header (Lab Status strip inside it), then four stacked columns (`.top-row`). It must fit a 1080p screen (about 1920x940 inside the browser) without scrolling. Discord and Tasks grow to fill the height.
 - Space Weather and Sun: NOAA SWPC, keyless and CORS-enabled. The Sun collector only reads the image headers; the `<img>` URL carries the publish time so the picture is downloaded again only when it changes.
+- YouTube: header pill (`partials/youtube.html`), channel from `youtube.channel_id` in `meta.yml`, key from `YOUTUBE_API_KEY` in `.env` (embedded in the page like the Linode token). Hidden without a key or count.
 - Discord: one column holding the official widget iframe (`partials/discord.html`), configured by `discord.server_id` in `meta.yml`; no JS.
 - News/RSS (inactive, commented out in `base.html`, `main.js` and `meta.yml`): `rss.freshrss_url` in `meta.yml` (no `token=`), token from `FRESHRSS_API_KEY` in `.env`, appended in the browser by `build_feed_urls`. It is a same-site path (`/freshrss/...`) reverse-proxied by Caddy to avoid CORS, so News does not load via `file://`. Absolute feed URLs need CORS headers.
 

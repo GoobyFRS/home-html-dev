@@ -87,6 +87,7 @@ const SPACE_WEATHER_URL = "https://services.swpc.noaa.gov/products/noaa-scales.j
 const SUN_IMAGE_URL = "https://services.swpc.noaa.gov/images/animations/suvi/primary/195/latest.png";
 // Keys of the forecast days in noaa-scales.json ("0" is now, "-1" is the past 24 hours).
 const SPACE_FORECAST_KEYS = ["1", "2", "3"];
+const YOUTUBE_URL = "https://www.googleapis.com/youtube/v3/channels";
 // Written on the server by lab_status.py; relative to this page.
 const LAB_STATUS_FILE = "lab-status.json";
 // ipify returns {"ip": "..."}; CORS-enabled and keyless.
@@ -1074,6 +1075,26 @@ async function collect_sun() {
 }
 
 /**
+ * Look up a channel's subscriber count with the YouTube Data API.
+ * YouTube rounds counts above 1,000 to three significant digits.
+ *
+ * @param {string} channel_id Channel ID (starts with UC).
+ * @param {string} api_key YouTube Data API key.
+ * @returns {Promise<object>} A section with `subscribers`.
+ * @throws {CollectorError} If the request fails or has no count.
+ */
+async function collect_youtube(channel_id, api_key) {
+    const query = new URLSearchParams({ part: "statistics", id: channel_id, key: api_key });
+    const payload = await fetch_json(`${YOUTUBE_URL}?${query}`);
+    // The API sends the count as text.
+    const subscribers = payload?.items?.[0]?.statistics?.subscriberCount;
+    if (!/^\d+$/.test(subscribers ?? "")) {
+        throw new CollectorError("No subscriber count from YouTube");
+    }
+    return { ok: true, complete: true, error: "", subscribers: Number(subscribers) };
+}
+
+/**
  * List every feed to read: the FreshRSS output (with its token added, if
  * one is set) followed by any extra public feeds from meta.yml.
  *
@@ -1158,6 +1179,15 @@ function build_section_definitions(config) {
             signature: SUN_IMAGE_URL,
             ttl_minutes: refresh.sun,
             collect: collect_sun,
+        },
+        {
+            name: "youtube",
+            // Whether a key is set (not the key itself), so adding one refetches at once.
+            signature: [config.youtube_channel_id, Boolean(credentials.youtube_key)],
+            ttl_minutes: refresh.youtube,
+            collect: config.youtube_channel_id && credentials.youtube_key
+                ? () => collect_youtube(config.youtube_channel_id, credentials.youtube_key)
+                : not_configured("Not configured: set YOUTUBE_API_KEY in .env", "entries"),
         },
         // {
         //     name: "rss",
@@ -1894,12 +1924,31 @@ function render_sun(container, section) {
     card.append(image);
 }
 
+/**
+ * Shows the YouTube subscriber count in the header, or hides it if unknown.
+ *
+ * @param {HTMLElement} container The header link.
+ * @param {object} section The YouTube section.
+ */
+function render_youtube(container, section) {
+    container.hidden = !section.ok;
+    container.classList.toggle("is-stale", Boolean(section.stale));
+    if (section.ok) {
+        container.replaceChildren(
+            create_element("span", "hero-youtube-label", "YouTube"),
+            ` ${section.subscribers.toLocaleString()} ${section.subscribers === 1 ? "subscriber" : "subscribers"}`,
+            create_element("span", "visually-hidden", " (opens in a new tab)"),
+        );
+    }
+}
+
 namespace.render = {
     RENDERERS: {
         public_ip: render_public_ip,
         lab_status: render_lab_status,
         space_weather: render_space_weather,
         sun: render_sun,
+        youtube: render_youtube,
         weather: render_weather,
         stocks: render_stocks,
         rss: render_rss,
@@ -2254,6 +2303,7 @@ const CONTAINER_IDS = {
     lab_status: "lab-status",
     space_weather: "space-weather",
     sun: "sun",
+    youtube: "youtube",
 };
 
 /**
