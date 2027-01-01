@@ -10,7 +10,7 @@
  * `(function (namespace) { ... })(...)` so its variables stay private, and
  * each one publishes only what others need by attaching it to `namespace`.
  *
- *   1. collectors: downloads data (weather, stocks, Linode) and caches it.
+ *   1. collectors: downloads data (weather, stocks, Linode, space) and caches it.
  *   2. render:     turns that data into HTML elements on the page.
  *   3. clock:      keeps the big clock in the header up to date.
  *   4. schedule:   draws the calendar and handles the task checkboxes.
@@ -80,6 +80,14 @@ const METERS_PER_SECOND_TO_MPH = 2.23694;
 
 const STOCK_URL = "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol";
 const LINODE_URL = "https://api.linode.com/v4/linode/instances/";
+// NOAA Space Weather Prediction Center: R/S/G scales and the GOES SUVI sun
+// image. Both send CORS headers. 195 angstroms shows the corona; 304 (redder)
+// and 094, 131, 171, 284 also exist.
+const SPACE_WEATHER_URL = "https://services.swpc.noaa.gov/products/noaa-scales.json";
+const SUN_IMAGE_URL = "https://services.swpc.noaa.gov/images/animations/suvi/primary/195/latest.png";
+// Keys of the forecast days in noaa-scales.json ("0" is now, "-1" is the past 24 hours).
+const SPACE_FORECAST_KEYS = ["1", "2", "3"];
+const YOUTUBE_URL = "https://www.googleapis.com/youtube/v3/channels";
 // Written on the server by lab_status.py; relative to this page.
 const LAB_STATUS_FILE = "lab-status.json";
 // ipify returns {"ip": "..."}; CORS-enabled and keyless.
@@ -981,6 +989,112 @@ async function collect_lab_status(services) {
 }
 
 /**
+ * Read one scale level (0-5), which NOAA sends as text or null.
+ *
+ * @param {object} [scale] An R, S or G entry from noaa-scales.json.
+ * @returns {number|null} The level, or null if missing or invalid.
+ */
+function parse_scale_level(scale) {
+    return /^[0-5]$/.test(scale?.Scale ?? "") ? Number(scale.Scale) : null;
+}
+
+/**
+ * Read a forecast probability, which NOAA sends as text or null.
+ *
+ * @param {*} value A probability such as "5".
+ * @returns {string} Text such as "5%", or a dash if missing.
+ */
+function format_probability(value) {
+    return /^\d{1,3}$/.test(value ?? "") ? `${value}%` : "—";
+}
+
+/**
+ * Download the NOAA space weather scales: R (radio blackouts), S (solar
+ * radiation storms) and G (geomagnetic storms), each from 0 to 5.
+ *
+ * @returns {Promise<object>} A section with `now`, `past_day` and `forecast`.
+ * @throws {CollectorError} If the response has no current scales.
+ */
+async function collect_space_weather() {
+    const payload = await fetch_json(SPACE_WEATHER_URL);
+    const read_levels = (day) => ({
+        R: parse_scale_level(day?.R),
+        S: parse_scale_level(day?.S),
+        G: parse_scale_level(day?.G),
+    });
+    const now = read_levels(payload?.["0"]);
+    if (Object.values(now).every((level) => level === null)) {
+        throw new CollectorError("Invalid response from NOAA");
+    }
+    const forecast = SPACE_FORECAST_KEYS.filter((key) => payload[key]).map((key) => {
+        const day = payload[key];
+        return {
+            date: String(day.DateStamp ?? ""),
+            // NOAA forecasts R and S as probabilities, but G as a level.
+            radio_minor: format_probability(day.R?.MinorProb),
+            radio_major: format_probability(day.R?.MajorProb),
+            radiation: format_probability(day.S?.Prob),
+            geomagnetic: parse_scale_level(day.G),
+        };
+    });
+    return { ok: true, complete: true, error: "", now, past_day: read_levels(payload["-1"]), forecast };
+}
+
+/**
+ * Check when NOAA last published a sun image. Only the headers are fetched
+ * here; the <img> downloads the picture itself. The publish time goes in the
+ * URL, so the browser only downloads the picture again when there is a new one.
+ *
+ * @returns {Promise<object>} A section with `image_url` and `published`.
+ * @throws {CollectorError} If NOAA is unreachable or has no image.
+ */
+async function collect_sun() {
+    let response;
+    try {
+        response = await fetch(SUN_IMAGE_URL, {
+            method: "HEAD",
+            cache: "no-store",
+            referrerPolicy: "no-referrer",
+            signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
+        });
+    } catch {
+        throw new CollectorError("Request to NOAA failed (offline, or blocked by CORS)");
+    }
+    if (!response.ok) {
+        throw new CollectorError(`HTTP ${response.status} from NOAA`);
+    }
+    // Date.parse gives NaN for a missing header; fall back to the current time.
+    const published = as_number(Date.parse(response.headers.get("Last-Modified"))) ?? Date.now();
+    return {
+        ok: true,
+        complete: true,
+        error: "",
+        image_url: `${SUN_IMAGE_URL}?t=${published}`,
+        published: format_clock(published),
+    };
+}
+
+/**
+ * Look up a channel's subscriber count with the YouTube Data API.
+ * YouTube rounds counts above 1,000 to three significant digits.
+ *
+ * @param {string} channel_id Channel ID (starts with UC).
+ * @param {string} api_key YouTube Data API key.
+ * @returns {Promise<object>} A section with `subscribers`.
+ * @throws {CollectorError} If the request fails or has no count.
+ */
+async function collect_youtube(channel_id, api_key) {
+    const query = new URLSearchParams({ part: "statistics", id: channel_id, key: api_key });
+    const payload = await fetch_json(`${YOUTUBE_URL}?${query}`);
+    // The API sends the count as text.
+    const subscribers = payload?.items?.[0]?.statistics?.subscriberCount;
+    if (!/^\d+$/.test(subscribers ?? "")) {
+        throw new CollectorError("No subscriber count from YouTube");
+    }
+    return { ok: true, complete: true, error: "", subscribers: Number(subscribers) };
+}
+
+/**
  * List every feed to read: the FreshRSS output (with its token added, if
  * one is set) followed by any extra public feeds from meta.yml.
  *
@@ -1053,6 +1167,27 @@ function build_section_definitions(config) {
             signature: config.lab_services,
             ttl_minutes: refresh.lab_status,
             collect: () => collect_lab_status(config.lab_services),
+        },
+        {
+            name: "space_weather",
+            signature: SPACE_WEATHER_URL,
+            ttl_minutes: refresh.space_weather,
+            collect: collect_space_weather,
+        },
+        {
+            name: "sun",
+            signature: SUN_IMAGE_URL,
+            ttl_minutes: refresh.sun,
+            collect: collect_sun,
+        },
+        {
+            name: "youtube",
+            // Whether a key is set (not the key itself), so adding one refetches at once.
+            signature: [config.youtube_channel_id, Boolean(credentials.youtube_key)],
+            ttl_minutes: refresh.youtube,
+            collect: config.youtube_channel_id && credentials.youtube_key
+                ? () => collect_youtube(config.youtube_channel_id, credentials.youtube_key)
+                : not_configured("Not configured: set YOUTUBE_API_KEY in .env", "entries"),
         },
         // {
         //     name: "rss",
@@ -1687,10 +1822,133 @@ function render_lab_status(container, section) {
     container.replaceChildren(title, create_parent("ul", "lab-list", rows));
 }
 
+/**
+ * Builds a table cell showing one scale level, such as "G1", colored by level.
+ *
+ * @param {string} letter Scale letter: R, S or G.
+ * @param {number|null} level Level from 0 to 5, or null if unknown.
+ * @returns {HTMLElement} A table cell.
+ */
+function create_scale_cell(letter, level) {
+    const text = level === null ? "—" : `${letter}${level}`;
+    return create_parent("td", "", [
+        create_element("span", level === null ? "muted" : `scale-level scale-${level}`, text),
+    ]);
+}
+
+/**
+ * Builds one row of the space weather table.
+ *
+ * @param {string} label Row heading.
+ * @param {HTMLElement[]} cells Table cells.
+ * @param {string} [class_name] CSS classes.
+ * @returns {HTMLElement} A table row.
+ */
+function create_scale_row(label, cells, class_name = "") {
+    const heading = create_element("th", "", label);
+    heading.scope = "row";
+    return create_parent("tr", class_name, [heading, ...cells]);
+}
+
+/**
+ * Draws the NOAA space weather scales: now, past 24 hours and forecast.
+ *
+ * @param {HTMLElement} container The space weather container.
+ * @param {object} section The space weather section.
+ */
+function render_space_weather(container, section) {
+    const card = create_parent("section", "card space-card", [
+        create_card_header("Space Weather", section, "space-weather-title"),
+    ]);
+    card.setAttribute("aria-labelledby", "space-weather-title");
+    container.replaceChildren(card);
+    if (!section.ok) {
+        card.append(create_message("Space weather unavailable."));
+        return;
+    }
+
+    const headings = ["", "Radio", "Radiation", "Geomagnetic"].map((text) => {
+        const heading = create_element(text ? "th" : "td", "", text);
+        if (text) {
+            heading.scope = "col";
+        }
+        return heading;
+    });
+    const level_cells = (levels) => ["R", "S", "G"].map((letter) => create_scale_cell(letter, levels[letter]));
+    const forecast_rows = section.forecast.map((day) => {
+        // Forecast days are UTC dates, so format them in UTC too.
+        const date = new Date(`${day.date}T00:00:00Z`);
+        const label = Number.isNaN(date.getTime())
+            ? "—"
+            : date.toLocaleDateString([], { weekday: "short", timeZone: "UTC" });
+        return create_scale_row(label, [
+            create_element("td", "", `R1–2 ${day.radio_minor} · R3+ ${day.radio_major}`),
+            create_element("td", "", `S1+ ${day.radiation}`),
+            create_scale_cell("G", day.geomagnetic),
+        ]);
+    });
+    card.append(
+        create_parent("table", "scale-table", [
+            create_parent("thead", "", [create_parent("tr", "", headings)]),
+            create_parent("tbody", "", [
+                create_scale_row("Now", level_cells(section.now), "scale-now"),
+                create_scale_row("24h max", level_cells(section.past_day)),
+                ...forecast_rows,
+            ]),
+        ]),
+    );
+}
+
+/**
+ * Draws the latest NOAA image of the sun.
+ *
+ * @param {HTMLElement} container The sun container.
+ * @param {object} section The sun section.
+ */
+function render_sun(container, section) {
+    const header = create_card_header("Sun", section, "sun-title");
+    const card = create_parent("section", "card sun-card", [header]);
+    card.setAttribute("aria-labelledby", "sun-title");
+    container.replaceChildren(card);
+    if (!section.ok) {
+        card.append(create_message("Sun image unavailable."));
+        return;
+    }
+
+    const image = create_element("img", "sun-image");
+    image.alt = "Latest GOES SUVI image of the sun's corona";
+    image.referrerPolicy = "no-referrer";
+    image.addEventListener("error", () => image.replaceWith(create_message("Sun image unavailable.")));
+    image.src = section.image_url;
+    header.append(create_element("span", "sun-time", `NOAA GOES · ${section.published}`));
+    card.append(image);
+}
+
+/**
+ * Shows the YouTube subscriber count in the header, or hides it if unknown.
+ *
+ * @param {HTMLElement} container The header link.
+ * @param {object} section The YouTube section.
+ */
+function render_youtube(container, section) {
+    container.hidden = !section.ok;
+    container.classList.toggle("is-stale", Boolean(section.stale));
+    if (section.ok) {
+        container.replaceChildren(
+            create_element("span", "hero-youtube-label", "YouTube"),
+            ` ${section.subscribers.toLocaleString()} ${section.subscribers === 1 ? "subscriber" : "subscribers"}`,
+            create_element("span", "visually-hidden", " (opens in a new tab)"),
+        );
+    }
+}
+
 namespace.render = {
     RENDERERS: {
         public_ip: render_public_ip,
         lab_status: render_lab_status,
+        space_weather: render_space_weather,
+        sun: render_sun,
+        youtube: render_youtube,
         weather: render_weather,
         stocks: render_stocks,
         rss: render_rss,
@@ -2043,6 +2301,9 @@ const CONTAINER_IDS = {
     rss: "rss",
     public_ip: "public-ip",
     lab_status: "lab-status",
+    space_weather: "space-weather",
+    sun: "sun",
+    youtube: "youtube",
 };
 
 /**

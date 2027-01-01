@@ -64,6 +64,8 @@ ZIP_PATTERN = re.compile(r"^\d{5}$")
 NUMERIC_ID_PATTERN = re.compile(r"^\d{1,20}$")
 # A leading letter or digit keeps a name from being read as a systemctl option.
 UNIT_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9@._-]{0,120}\.service$")
+YOUTUBE_CHANNEL_PATTERN = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
+YOUTUBE_KEY_PATTERN = re.compile(r"^[A-Za-z0-9_-]{20,128}$")
 # FreshRSS authentication tokens are plain alphanumeric strings.
 FRESHRSS_TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
 DEFAULT_TITLE = "Home"
@@ -76,6 +78,9 @@ DEFAULT_REFRESH_MINUTES: dict[str, int] = {
     "linode": 15,
     "public_ip": 480,
     "lab_status": 1,
+    "space_weather": 15,
+    "sun": 15,
+    "youtube": 1440,
 }
 MAX_REFRESH_MINUTES = 1440
 DEFAULT_RSS_ITEMS = 8
@@ -221,6 +226,14 @@ def _validate_discord(metadata: dict[str, Any]) -> str:
     if not NUMERIC_ID_PATTERN.match(server_id):
         raise ValueError("discord.server_id must be a numeric Discord server ID")
     return server_id
+
+
+def _validate_youtube(metadata: dict[str, Any]) -> str:
+    """Return the YouTube channel ID, or "" if unset."""
+    channel_id = str(_optional_mapping(metadata, "youtube").get("channel_id") or "").strip()
+    if channel_id and not YOUTUBE_CHANNEL_PATTERN.match(channel_id):
+        raise ValueError("youtube.channel_id must be a channel ID such as UC followed by 22 characters")
+    return channel_id
 
 
 def _validate_rss(metadata: dict[str, Any]) -> tuple[str, list[str], int]:
@@ -428,6 +441,7 @@ def _validate_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
     normalized_metadata["links"] = _validate_links(metadata)
     normalized_metadata["lab_services"] = _validate_lab_services(metadata)
     normalized_metadata["discord_server_id"] = _validate_discord(metadata)
+    normalized_metadata["youtube_channel_id"] = _validate_youtube(metadata)
 
     map_config = _optional_mapping(metadata, "map")
     map_url = map_config.get("url")
@@ -567,6 +581,14 @@ def _is_tracked_by_git(file_path: Path) -> bool:
     return result.returncode == 0
 
 
+def _youtube_key_or_empty(value: str) -> str:
+    """Return ``value`` if it looks like a Google API key, else "" (with a warning)."""
+    if value and not YOUTUBE_KEY_PATTERN.match(value):
+        write_log("YOUTUBE_API_KEY is not a valid API key; ignoring it", "WARNING")
+        return ""
+    return value
+
+
 def _freshrss_token_or_empty(value: str) -> str:
     """Return ``value`` if it looks like a FreshRSS token, else "" (with a warning)."""
     if not value:
@@ -609,11 +631,13 @@ def build_client_config(
             environment.get("LINODE_COMPUTE_ID", ""), "LINODE_COMPUTE_ID"
         ),
         "freshrss_token": _freshrss_token_or_empty(environment.get("FRESHRSS_API_KEY", "")),
+        "youtube_key": _youtube_key_or_empty(environment.get("YOUTUBE_API_KEY", "")),
     }
     return {
         "weather_zips": metadata["weather_zips"],
         "stock_symbols": metadata["stock_symbols"],
         "lab_services": metadata["lab_services"],
+        "youtube_channel_id": metadata["youtube_channel_id"],
         "refresh_minutes": metadata["refresh_minutes"],
         "freshrss_url": metadata["freshrss_url"],
         "rss_feeds": metadata["rss_feeds"],

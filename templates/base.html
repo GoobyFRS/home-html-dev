@@ -42,7 +42,10 @@
             </div>
             <div class="hero-side">
                 <h1 class="visually-hidden">{{ meta.title }}</h1>
-                {% include "partials/links.html" %}
+                <div class="hero-tools">
+                    {% include "partials/youtube.html" %}
+                    {% include "partials/links.html" %}
+                </div>
                 {% block hero_greeting %}{% endblock %}
                 {% include "partials/lab_status.html" %}
             </div>
@@ -63,11 +66,13 @@
                 {% include "partials/rss.html" %}
                 #}
             </section>
-            <section class="column" aria-label="Calendar">
+            <section class="column" aria-label="Calendar and space weather">
                 {% include "partials/calendar.html" %}
+                {% include "partials/space_weather.html" %}
             </section>
-            <section class="column" aria-label="Tasks">
+            <section class="column" aria-label="Tasks and sun">
                 {% include "partials/tasks.html" %}
+                {% include "partials/sun.html" %}
             </section>
             {# Map removed for now (PiAware iframe). To restore, add back:
             <section class="column column-center" aria-label="Map">

@@ -17,6 +17,9 @@ The site uses vanilla HTML, CSS, JavaScript, and a small Python 3 generator.
 - Embedded map iframe.
 - Lab Status dots for systemd services on the server hosting the page and for
   a dump1090 (PiAware) receiver.
+- NOAA space weather scales (R/S/G): current, past 24 hours, and forecast.
+- Latest NOAA GOES image of the sun.
+- YouTube subscriber count in the header, refreshed once a day.
 - Discord server widget (replaces the News/FreshRSS card, kept commented out).
 - Responsive dark dashboard with frosted-glass cards and themed background images.
 
@@ -27,8 +30,8 @@ header image, above four equal columns:
 
 1. Weather, then Markets.
 2. Linode statistics, then Discord.
-3. Calendar, with free space below it.
-4. Tasks.
+3. Calendar, then Space Weather.
+4. Tasks, then Sun.
 
 ## How it works
 
@@ -54,6 +57,9 @@ opening the page through `file://`.
 | Weather | National Weather Service and Zippopotam | None |
 | Markets | Unofficial CNBC quote endpoint | None |
 | Server statistics | Linode instance stats API | Read-only token and instance ID |
+| Space Weather | NOAA SWPC `noaa-scales.json` | None |
+| Sun | NOAA GOES SUVI 195 Å image (SWPC) | None |
+| Subscriber count | YouTube Data API v3 | API key (pill stays hidden without one) |
 | Discord | Official Discord server widget iframe | None (enable widget in server settings) |
 | News (inactive) | FreshRSS RSS output, optional RSS/Atom feeds | FreshRSS authentication token |
 | Map | URL configured in `meta.yml` | Depends on embedded service |
@@ -94,6 +100,7 @@ Fill in only the settings you use:
 LINODE_RO_API=read_only_token
 LINODE_COMPUTE_ID=numeric_instance_id
 FRESHRSS_API_KEY=freshrss_authentication_token
+YOUTUBE_API_KEY=youtube_data_api_key
 ```
 
 ## Configuration
@@ -102,15 +109,16 @@ Edit [`meta.yml`](meta.yml) to control:
 
 - `template`: currently `vaporwave.html` (`standard.html` is the GitHub-dark theme)
 - `title`, `favicon`, `header_img`, and `background_img`
-- `refresh_minutes` for weather, markets, RSS, and Linode
+- `refresh_minutes` for each data source, such as weather, markets, and sun
 - `weather` ZIP codes as a list or mapping
 - `fin_stock` ticker symbols as a list or mapping
 - `map.title` and `map.url`
 - `tasks` as strings or mappings with `title`, `due`, and `done`
 - `lab_status`: services for the Lab Status dots, each with a `title` and
-  either a systemd `unit` such as `discordbot.service` on the server hosting
+  either a systemd `unit` such as `nut-monitor.service` on the server hosting
   the page, or `dump1090` with the URL of a dump1090 `aircraft.json`
 - `discord.server_id`: numeric server ID for the Discord widget
+- `youtube.channel_id`: channel for the header subscriber count
 - `links`: header dropdown entries, each with `title` and an http(s) `url`
 - `rss.freshrss_url` (FreshRSS RSS output, without `token=`), optional
   `rss.feeds`, and `rss.max_items`. The token is read from `FRESHRSS_API_KEY`

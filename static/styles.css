@@ -160,6 +160,21 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 }
 .hero-ip { margin-top: 8px; font-size: 1rem; font-weight: 600; color: rgba(230, 237, 243, 0.85); font-variant-numeric: tabular-nums; }
 
+.hero-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.hero-youtube {
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+.hero-youtube:hover { border-color: var(--accent); }
+.hero-youtube.is-stale { opacity: 0.6; }
+.hero-youtube-label { color: var(--accent); }
+
 /* z-index keeps the open menu above the Lab Status strip. */
 .hero-links { position: relative; z-index: 1; display: inline-block; text-align: left; }
 
@@ -587,7 +602,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .stats-row .stats-card { flex: 1; }
 .stats-card-wide { grid-column: span 2; }
 
-#stocks, .rss-slot { display: contents; }
+#stocks, #space-weather, #sun, .rss-slot { display: contents; }
 
 .metric-list { display: flex; flex-direction: column; gap: 12px; }
 
@@ -721,6 +736,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .theme-vaporwave .hero-time { text-shadow: 0 0 18px rgba(0, 240, 255, 0.55), 0 2px 24px rgba(0, 0, 0, 0.45); }
 .theme-vaporwave .hero-ip { color: var(--neon-cyan); text-shadow: 0 0 8px rgba(0, 240, 255, 0.5); }
 .theme-vaporwave .hero-links-toggle { border-color: rgba(255, 43, 214, 0.55); box-shadow: 0 0 10px rgba(255, 43, 214, 0.25); }
+.theme-vaporwave .hero-youtube { border-color: rgba(255, 43, 214, 0.55); box-shadow: 0 0 10px rgba(255, 43, 214, 0.25); }
+.theme-vaporwave .hero-youtube:hover { border-color: var(--neon-cyan); }
+.theme-vaporwave .hero-youtube-label { color: var(--neon-pink); text-shadow: 0 0 8px rgba(255, 43, 214, 0.7); }
 .theme-vaporwave .hero-links[open] .hero-links-toggle { border-color: var(--neon-cyan); }
 .theme-vaporwave .hero-links-menu {
     border-color: rgba(255, 43, 214, 0.5);
@@ -822,6 +840,38 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .status-yellow { color: #ffd21f; }
 .status-red { color: #ff3b3b; }
 .status-grey { color: #8b949e; box-shadow: none; }
+
+/* ---- Space weather and sun ------------------------------------------------ */
+
+.scale-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.scale-table th, .scale-table td { padding: 1px 4px; text-align: center; white-space: nowrap; }
+.scale-table th { color: var(--muted); font-weight: 600; }
+.scale-table tbody th { padding-left: 0; text-align: left; }
+.scale-level { color: var(--scale-color); font-weight: 700; }
+.scale-now .scale-level { font-size: 1.7rem; line-height: 1.2; }
+
+/* NOAA's green-to-red severity order, in neon. */
+.scale-0 { --scale-color: #3dffb0; }
+.scale-1 { --scale-color: #ffe44d; }
+.scale-2 { --scale-color: #ffb03d; }
+.scale-3 { --scale-color: #ff7a2e; }
+.scale-4 { --scale-color: #ff3b3b; }
+.scale-5 { --scale-color: #ff2bd6; }
+
+.sun-time { margin-left: auto; color: var(--muted); font-size: 0.72rem; }
+/* NOAA's square image has wide black margins and a caption; this crops them. */
+.sun-image {
+    display: block;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    border-radius: 12px;
+    background: #000000;
+    object-fit: cover;
+}
+
+.theme-vaporwave .scale-table thead th { color: var(--neon-pink); }
+.theme-vaporwave .scale-level { text-shadow: 0 0 10px var(--scale-color); }
+.theme-vaporwave .sun-image { box-shadow: 0 0 0 1px rgba(255, 43, 214, 0.5), 0 0 18px rgba(255, 150, 40, 0.35); }
 
 /* ---- RSS ------------------------------------------------------------------ */
 

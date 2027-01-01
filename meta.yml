@@ -15,6 +15,9 @@ refresh_minutes:
   linode: 30
   public_ip: 480
   lab_status: 1
+  space_weather: 15
+  sun: 15
+  youtube: 1440
 
 # Quote ZIP codes that start with 0.
 weather:
@@ -35,8 +38,9 @@ fin_stock:
 #     aircraft, red = stalled, stopped or unreachable.
 # Any dot is grey when there is no recent data.
 lab_status:
-  - title: DiscordBot
-    unit: discordbot.service
+  # DiscordBot no longer runs on this server.
+  # - title: DiscordBot
+  #   unit: discordbot.service
   - title: UPS Monitor
     unit: nut-monitor.service
   - title: dump1090
@@ -46,6 +50,10 @@ lab_status:
 # then copy the Server ID shown there. Quote it so YAML keeps it as text.
 discord:
   server_id: "917544192559956019"
+
+# Subscriber count in the header (GoobyFRS). Needs YOUTUBE_API_KEY in .env.
+youtube:
+  channel_id: UC3WtSvJfy2BYydZuRux1rjQ
 
 # News card is replaced by Discord; kept for reference.
 # freshrss_url is the FreshRSS RSS output WITHOUT token=; the
