@@ -35,8 +35,9 @@ fin_stock:
 #     aircraft, red = stalled, stopped or unreachable.
 # Any dot is grey when there is no recent data.
 lab_status:
-  - title: DiscordBot
-    unit: discordbot.service
+  # DiscordBot no longer runs on this server.
+  # - title: DiscordBot
+  #   unit: discordbot.service
   - title: UPS Monitor
     unit: nut-monitor.service
   - title: dump1090

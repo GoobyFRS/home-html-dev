@@ -108,7 +108,7 @@ Edit [`meta.yml`](meta.yml) to control:
 - `map.title` and `map.url`
 - `tasks` as strings or mappings with `title`, `due`, and `done`
 - `lab_status`: services for the Lab Status dots, each with a `title` and
-  either a systemd `unit` such as `discordbot.service` on the server hosting
+  either a systemd `unit` such as `nut-monitor.service` on the server hosting
   the page, or `dump1090` with the URL of a dump1090 `aircraft.json`
 - `discord.server_id`: numeric server ID for the Discord widget
 - `links`: header dropdown entries, each with `title` and an http(s) `url`
