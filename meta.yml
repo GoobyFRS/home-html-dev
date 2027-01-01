@@ -15,6 +15,8 @@ refresh_minutes:
   linode: 30
   public_ip: 480
   lab_status: 1
+  space_weather: 15
+  sun: 15
 
 # Quote ZIP codes that start with 0.
 weather:

@@ -76,6 +76,8 @@ DEFAULT_REFRESH_MINUTES: dict[str, int] = {
     "linode": 15,
     "public_ip": 480,
     "lab_status": 1,
+    "space_weather": 15,
+    "sun": 15,
 }
 MAX_REFRESH_MINUTES = 1440
 DEFAULT_RSS_ITEMS = 8

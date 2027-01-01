@@ -587,7 +587,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .stats-row .stats-card { flex: 1; }
 .stats-card-wide { grid-column: span 2; }
 
-#stocks, .rss-slot { display: contents; }
+#stocks, #space-weather, #sun, .rss-slot { display: contents; }
 
 .metric-list { display: flex; flex-direction: column; gap: 12px; }
 
@@ -822,6 +822,38 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .status-yellow { color: #ffd21f; }
 .status-red { color: #ff3b3b; }
 .status-grey { color: #8b949e; box-shadow: none; }
+
+/* ---- Space weather and sun ------------------------------------------------ */
+
+.scale-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.scale-table th, .scale-table td { padding: 1px 4px; text-align: center; white-space: nowrap; }
+.scale-table th { color: var(--muted); font-weight: 600; }
+.scale-table tbody th { padding-left: 0; text-align: left; }
+.scale-level { color: var(--scale-color); font-weight: 700; }
+.scale-now .scale-level { font-size: 1.7rem; line-height: 1.2; }
+
+/* NOAA's green-to-red severity order, in neon. */
+.scale-0 { --scale-color: #3dffb0; }
+.scale-1 { --scale-color: #ffe44d; }
+.scale-2 { --scale-color: #ffb03d; }
+.scale-3 { --scale-color: #ff7a2e; }
+.scale-4 { --scale-color: #ff3b3b; }
+.scale-5 { --scale-color: #ff2bd6; }
+
+.sun-time { margin-left: auto; color: var(--muted); font-size: 0.72rem; }
+/* NOAA's square image has wide black margins and a caption; this crops them. */
+.sun-image {
+    display: block;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    border-radius: 12px;
+    background: #000000;
+    object-fit: cover;
+}
+
+.theme-vaporwave .scale-table thead th { color: var(--neon-pink); }
+.theme-vaporwave .scale-level { text-shadow: 0 0 10px var(--scale-color); }
+.theme-vaporwave .sun-image { box-shadow: 0 0 0 1px rgba(255, 43, 214, 0.5), 0 0 18px rgba(255, 150, 40, 0.35); }
 
 /* ---- RSS ------------------------------------------------------------------ */
 
